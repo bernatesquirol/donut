@@ -630,9 +630,12 @@ function statusLine(view: MatchView, side: string): string {
 
   const clock = view.running ? "RUNNING" : "PAUSED";
   // Only once a strike is on the board: the host needs to know what the next
-  // wrong answer costs, and nothing else.
+  // wrong answer costs, and nothing else. A limit nobody can reach is the
+  // "a mistake does not cost the turn" rule, where a count means nothing.
   const strikes =
-    seat.strikes > 0 ? ` · STRIKE ${seat.strikes} OF ${view.strikeLimit}` : "";
+    seat.strikes > 0 && view.strikeLimit < 100
+      ? ` · STRIKE ${seat.strikes} OF ${view.strikeLimit}`
+      : "";
   // Side first, and not only for the host: this line is the biggest thing on
   // a projected board, so it is where "who has to answer" belongs.
   const who = [side, seat.player.toUpperCase()].filter(Boolean).join(" ");

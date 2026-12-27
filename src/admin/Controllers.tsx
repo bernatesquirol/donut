@@ -1,0 +1,643 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import { loadConfig } from "../config";
+import { startConsole, type ConsoleHandle } from "../game/console";
+import { ClipPlayer, loadClip } from "../show/audio";
+import type {
+  AskExpected,
+  AskKind,
+  DonutGame,
+  DonutProgress,
+  GameProgress,
+  QuoteGame,
+  QuoteProgress,
+  Show,
+  SongGame,
+  SongProgress,
+  SpellingGame,
+  SpellingProgress,
+} from "../show/types";
+
+export interface AskSpec {
+  kind: AskKind;
+  seat: number;
+  heading: string;
+  prompt: string;
+  options: string[];
+  expected: AskExpected;
+  /** Spend the contestant's public wildcard. Not for the donut's own rule. */
+  wildcard: boolean;
+}
+
+interface Common<G, P extends GameProgress> {
+  show: Show;
+  game: G;
+  progress: P;
+  setProgress: (fn: (p: P) => P) => void;
+  openAsk: (spec: AskSpec) => void;
+  /** A public question is already on screen. */
+  asking: boolean;
+  /** Which seats still have their public wildcard. */
+  hasWildcard: [boolean, boolean];
+}
+
+/** Keys for a controller, ignored while typing in a field. */
+function useKeys(map: Record<string, () => void>, deps: unknown[]): void {
+  useEffect(() => {
+    function onKey(e: KeyboardEvent): void {
+      const t = e.target as HTMLElement | null;
+      if (
+        t &&
+        (t.tagName === "INPUT" ||
+          t.tagName === "TEXTAREA" ||
+          t.tagName === "SELECT")
+      )
+        return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const run = map[e.key] ?? map[e.key.toLowerCase()];
+      if (!run) return;
+      e.preventDefault();
+      run();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, deps);
+}
+
+function WildcardButtons(props: {
+  players: [string, string];
+  hasWildcard: [boolean, boolean];
+  asking: boolean;
+  only?: number;
+  onAsk: (seat: number) => void;
+}) {
+  return (
+    <div class="row wild-row">
+      {[0, 1].map((s) =>
+        props.only !== undefined && props.only !== s ? null : (
+          <button
+            key={s}
+            class="wild"
+            disabled={props.asking || !props.hasWildcard[s]}
+            onClick={() => props.onAsk(s)}
+            title={props.hasWildcard[s] ? "" : "Ja l'ha gastat"}
+          >
+            👥 Comodí del públic · {props.players[s]}
+          </button>
+        ),
+      )}
+    </div>
+  );
+}
+
+// --- Picalletres -------------------------------------------------------------
+
+export function SpellingControl(props: Common<SpellingGame, SpellingProgress>) {
+  const { game, progress: p, setProgress, show } = props;
+  const item = game.items[p.index];
+
+  const mark = (m: "correct" | "wrong" | "open") =>
+    setProgress((q) => ({
+      ...q,
+      marks: q.marks.map((x, i) => (i === q.index ? m : x)),
+      revealed: m !== "open" || q.revealed,
+    }));
+  const go = (delta: number) =>
+    setProgress((q) => ({
+      ...q,
+      index: Math.max(0, Math.min(game.items.length, q.index + delta)),
+      revealed: false,
+    }));
+
+  useKeys(
+    {
+      Enter: () => mark("correct"),
+      Backspace: () => mark("wrong"),
+      ArrowRight: () => go(1),
+      ArrowLeft: () => go(-1),
+      v: () => setProgress((q) => ({ ...q, revealed: !q.revealed })),
+    },
+    [game.items.length],
+  );
+
+  if (!item) {
+    return (
+      <div class="ctl">
+        <div class="ctl-big">Fi del Picalletres</div>
+        <button onClick={() => go(-1)}>← Tornar a l'última paraula</button>
+      </div>
+    );
+  }
+
+  return (
+    <div class="ctl">
+      <div class="ctl-kicker">
+        PARAULA {p.index + 1} DE {game.items.length} · {show.players[item.seat]}
+      </div>
+      <div class="ctl-big">{item.word}</div>
+      <div class="ctl-text">{item.definition}</div>
+      <div class={`ctl-state ${p.marks[p.index]}`}>
+        {p.marks[p.index] === "correct"
+          ? "✓ Correcte"
+          : p.marks[p.index] === "wrong"
+            ? "✗ Incorrecte"
+            : "Sense marcar"}
+        {p.revealed ? " · paraula a la pantalla" : ""}
+      </div>
+      <div class="row">
+        <button class="good" onClick={() => mark("correct")}>
+          ✓ Correcte <kbd>Enter</kbd>
+        </button>
+        <button class="bad" onClick={() => mark("wrong")}>
+          ✗ Incorrecte <kbd>⌫</kbd>
+        </button>
+        <button onClick={() => mark("open")}>Desmarcar</button>
+        <button
+          onClick={() => setProgress((q) => ({ ...q, revealed: !q.revealed }))}
+        >
+          {p.revealed ? "Amagar paraula" : "Mostrar paraula"} <kbd>V</kbd>
+        </button>
+      </div>
+      <div class="row">
+        <button onClick={() => go(-1)} disabled={p.index === 0}>
+          ← Anterior
+        </button>
+        <button class="primary" onClick={() => go(1)}>
+          Següent →{" "}
+        </button>
+      </div>
+      <WildcardButtons
+        players={show.players}
+        hasWildcard={props.hasWildcard}
+        asking={props.asking}
+        only={item.seat}
+        onAsk={(seat) =>
+          props.openAsk({
+            kind: "spell",
+            seat,
+            heading: `PICALLETRES · PARAULA ${p.index + 1}`,
+            prompt: item.definition,
+            options: [],
+            expected: { text: item.word, artist: "", option: -1 },
+            wildcard: true,
+          })
+        }
+      />
+      <ItemDots
+        labels={game.items.map((it) => it.word)}
+        marks={p.marks}
+        index={p.index}
+        onPick={(i) =>
+          setProgress((q) => ({ ...q, index: i, revealed: false }))
+        }
+      />
+    </div>
+  );
+}
+
+function ItemDots(props: {
+  labels: string[];
+  marks: string[];
+  index: number;
+  onPick: (i: number) => void;
+}) {
+  return (
+    <div class="dots">
+      {props.labels.map((l, i) => (
+        <button
+          key={i}
+          class={`dot ${props.marks[i] ?? "open"} ${i === props.index ? "here" : ""}`}
+          title={l}
+          onClick={() => props.onPick(i)}
+        >
+          {i + 1}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// --- Endevina la cançó -------------------------------------------------------
+
+export function SongControl(props: Common<SongGame, SongProgress>) {
+  const { game, progress: p, setProgress, show } = props;
+  const item = game.items[p.index];
+  const player = useRef<ClipPlayer | null>(null);
+  const [clipName, setClipName] = useState<string | null>(null);
+
+  useEffect(() => {
+    const cp = new ClipPlayer();
+    cp.onState = (playing) =>
+      setProgress((q) => (q.playing === playing ? q : { ...q, playing }));
+    player.current = cp;
+    return () => {
+      cp.destroy();
+      setProgress((q) => ({ ...q, playing: false }));
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setClipName(null);
+    player.current?.load(null);
+    if (!item) return;
+    void loadClip(show.id, item.id).then((clip) => {
+      if (cancelled) return;
+      player.current?.load(clip?.blob ?? null);
+      setClipName(clip?.name ?? "");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [item?.id]);
+
+  const play = () => player.current?.play(item?.seconds ?? 0);
+  const buzz = (seat: number) => {
+    player.current?.stop();
+    setProgress((q) => ({ ...q, buzzed: seat }));
+  };
+  const rule = (title: boolean, artist: boolean) =>
+    setProgress((q) => ({
+      ...q,
+      results: q.results.map((r, i) =>
+        i === q.index ? { seat: q.buzzed, title, artist: title && artist } : r,
+      ),
+      revealed: true,
+    }));
+  const wrong = () =>
+    setProgress((q) => {
+      const failed = [...new Set([...q.failed, q.buzzed])].filter(
+        (s) => s >= 0,
+      );
+      // Rebound: the other contestant gets a go, unless they already failed it.
+      const other = q.buzzed === 0 ? 1 : 0;
+      return {
+        ...q,
+        failed,
+        buzzed: q.buzzed >= 0 && !failed.includes(other) ? other : -1,
+      };
+    });
+  const nobody = () =>
+    setProgress((q) => ({
+      ...q,
+      results: q.results.map((r, i) =>
+        i === q.index ? { seat: -1, title: false, artist: false } : r,
+      ),
+      revealed: true,
+    }));
+  const go = (delta: number) => {
+    player.current?.stop();
+    setProgress((q) => ({
+      ...q,
+      index: Math.max(0, Math.min(game.items.length, q.index + delta)),
+      buzzed: -1,
+      failed: [],
+      revealed: false,
+      playing: false,
+    }));
+  };
+
+  useKeys(
+    {
+      " ": () => (player.current?.playing ? player.current.stop() : play()),
+      "1": () => buzz(0),
+      "2": () => buzz(1),
+      ArrowRight: () => go(1),
+      ArrowLeft: () => go(-1),
+    },
+    [item?.id],
+  );
+
+  if (!item) {
+    return (
+      <div class="ctl">
+        <div class="ctl-big">Fi d'Endevina la cançó</div>
+        <button onClick={() => go(-1)}>← Tornar a l'última cançó</button>
+      </div>
+    );
+  }
+
+  const result = p.results[p.index];
+  const phases = [...new Set(game.items.map((s) => s.seconds))];
+
+  return (
+    <div class="ctl">
+      <div class="ctl-kicker">
+        FASE {phases.indexOf(item.seconds) + 1} · {item.seconds} s · CANÇÓ{" "}
+        {p.index + 1} DE {game.items.length}
+      </div>
+      <div class="ctl-big">{item.title}</div>
+      <div class="ctl-text">
+        {item.artist} {item.year && `(${item.year})`}
+      </div>
+      <div class="ctl-small">{item.blurb}</div>
+
+      <div class="row audio-row">
+        {clipName === "" && (
+          <span class="error">
+            No hi ha àudio carregat per aquesta cançó (Preparació).
+          </span>
+        )}
+        <button class="primary" disabled={!clipName} onClick={play}>
+          ▶ {item.seconds} s <kbd>Espai</kbd>
+        </button>
+        <button disabled={!clipName} onClick={() => player.current?.more(3)}>
+          +3 s
+        </button>
+        <button disabled={!clipName} onClick={() => player.current?.more(0)}>
+          ▶ Continuar
+        </button>
+        <button disabled={!clipName} onClick={() => player.current?.stop()}>
+          ■ Parar
+        </button>
+        <span class={p.playing ? "live-dot on" : "live-dot"}>
+          {p.playing ? "SONANT" : ""}
+        </span>
+      </div>
+
+      <div class="row">
+        {[0, 1].map((s) => (
+          <button
+            key={s}
+            class={p.buzzed === s ? "buzz on" : "buzz"}
+            disabled={p.failed.includes(s)}
+            onClick={() => buzz(s)}
+          >
+            🔔 {show.players[s]} <kbd>{s + 1}</kbd>
+          </button>
+        ))}
+      </div>
+      <div class="ctl-state">
+        {p.buzzed >= 0 ? `Respon ${show.players[p.buzzed]}` : "Ningú ha picat"}
+        {p.failed.length > 0 &&
+          ` · ha fallat ${p.failed.map((s) => show.players[s]).join(", ")}`}
+        {result &&
+          (result.seat < 0
+            ? " · ningú l'ha encertat"
+            : ` · ${result.title ? "títol" : ""}${result.artist ? " + artista" : ""}`)}
+      </div>
+      <div class="row">
+        <button
+          class="good"
+          disabled={p.buzzed < 0}
+          onClick={() => rule(true, false)}
+        >
+          ✓ Títol
+        </button>
+        <button
+          class="good"
+          disabled={p.buzzed < 0}
+          onClick={() => rule(true, true)}
+        >
+          ✓ Títol + artista
+        </button>
+        <button class="bad" disabled={p.buzzed < 0} onClick={wrong}>
+          ✗ Falla (rebot)
+        </button>
+        <button onClick={nobody}>Ningú · revelar</button>
+        <button
+          onClick={() => setProgress((q) => ({ ...q, revealed: !q.revealed }))}
+        >
+          {p.revealed ? "Amagar" : "Revelar"}
+        </button>
+      </div>
+      <div class="row">
+        <button onClick={() => go(-1)} disabled={p.index === 0}>
+          ← Anterior
+        </button>
+        <button class="primary" onClick={() => go(1)}>
+          Següent →
+        </button>
+      </div>
+      <WildcardButtons
+        players={show.players}
+        hasWildcard={props.hasWildcard}
+        asking={props.asking}
+        only={p.buzzed >= 0 ? p.buzzed : undefined}
+        onAsk={(seat) =>
+          props.openAsk({
+            kind: "song",
+            seat,
+            heading: `ENDEVINA LA CANÇÓ · CANÇÓ ${p.index + 1}`,
+            prompt: "Quina cançó és? Títol i artista.",
+            options: [],
+            expected: { text: item.title, artist: item.artist, option: -1 },
+            wildcard: true,
+          })
+        }
+      />
+      <ItemDots
+        labels={game.items.map((s) => s.title)}
+        marks={p.results.map((r) =>
+          !r ? "open" : r.seat >= 0 && r.title ? "correct" : "wrong",
+        )}
+        index={p.index}
+        onPick={(i) => {
+          player.current?.stop();
+          setProgress((q) => ({
+            ...q,
+            index: i,
+            buzzed: -1,
+            failed: [],
+            revealed: false,
+            playing: false,
+          }));
+        }}
+      />
+    </div>
+  );
+}
+
+// --- Qui ho ha dit? ----------------------------------------------------------
+
+export function QuoteControl(props: Common<QuoteGame, QuoteProgress>) {
+  const { game, progress: p, setProgress, show } = props;
+  const item = game.items[p.index];
+
+  const choose = (o: number) =>
+    setProgress((q) => ({
+      ...q,
+      chosen: q.chosen.map((c, i) => (i === q.index ? o : c)),
+      revealed: o >= 0,
+    }));
+  const go = (delta: number) =>
+    setProgress((q) => ({
+      ...q,
+      index: Math.max(0, Math.min(game.items.length, q.index + delta)),
+      revealed: false,
+    }));
+
+  useKeys(
+    {
+      a: () => choose(0),
+      b: () => choose(1),
+      ArrowRight: () => go(1),
+      ArrowLeft: () => go(-1),
+    },
+    [game.items.length],
+  );
+
+  if (!item) {
+    return (
+      <div class="ctl">
+        <div class="ctl-big">Fi de Qui ho ha dit?</div>
+        <button onClick={() => go(-1)}>← Tornar a l'última frase</button>
+      </div>
+    );
+  }
+  const chosen = p.chosen[p.index] ?? -1;
+
+  return (
+    <div class="ctl">
+      <div class="ctl-kicker">
+        FRASE {p.index + 1} DE {game.items.length} · {show.players[item.seat]}
+      </div>
+      <div class="ctl-text quote">“{item.quote}”</div>
+      {item.correct < 0 && (
+        <div class="error">
+          Aquesta frase no té resposta bona marcada (Preparació).
+        </div>
+      )}
+      <div class="row">
+        {item.options.map((o, i) => (
+          <button
+            key={i}
+            class={`option ${item.correct === i ? "right" : ""} ${chosen === i ? "on" : ""}`}
+            onClick={() => choose(i)}
+          >
+            <kbd>{i === 0 ? "A" : "B"}</kbd> {o.label}
+            {item.correct === i ? " ✓" : ""}
+          </button>
+        ))}
+      </div>
+      <div class="ctl-state">
+        {chosen < 0
+          ? "Encara no ha triat"
+          : `Ha triat ${item.options[chosen]?.label} — ${chosen === item.correct ? "✓ correcte" : "✗ incorrecte"}`}
+      </div>
+      <div class="row">
+        <button onClick={() => choose(-1)}>Desfer</button>
+        <button onClick={() => go(-1)} disabled={p.index === 0}>
+          ← Anterior
+        </button>
+        <button class="primary" onClick={() => go(1)}>
+          Següent →
+        </button>
+      </div>
+      <WildcardButtons
+        players={show.players}
+        hasWildcard={props.hasWildcard}
+        asking={props.asking}
+        only={item.seat}
+        onAsk={(seat) =>
+          props.openAsk({
+            kind: "quote",
+            seat,
+            heading: `QUI HO HA DIT? · FRASE ${p.index + 1}`,
+            prompt: item.quote,
+            options: item.options.map((o) => o.label),
+            expected: {
+              text: item.options[item.correct]?.label ?? "",
+              artist: "",
+              option: item.correct,
+            },
+            wildcard: true,
+          })
+        }
+      />
+      <ItemDots
+        labels={game.items.map((q) => q.quote)}
+        marks={p.chosen.map((c, i) =>
+          c < 0 ? "open" : c === game.items[i].correct ? "correct" : "wrong",
+        )}
+        index={p.index}
+        onPick={(i) =>
+          setProgress((q) => ({ ...q, index: i, revealed: false }))
+        }
+      />
+    </div>
+  );
+}
+
+// --- El Donut ----------------------------------------------------------------
+
+export function DonutControl(props: Common<DonutGame, DonutProgress>) {
+  const { game, show } = props;
+  const host = useRef<HTMLDivElement>(null);
+  const handle = useRef<ConsoleHandle | null>(null);
+  const setProgress = useRef(props.setProgress);
+  setProgress.current = props.setProgress;
+
+  useEffect(() => {
+    let disposed = false;
+    const config = loadConfig();
+    // The script's rule unless the show says otherwise: a wrong answer costs
+    // the letter, not the turn.
+    config.game.strikes = show.settings.donutWrongHandsOver ? 1 : 1000;
+    const doc = { ...game.doc, timeLimit: show.settings.donutSeconds || 180 };
+
+    void startConsole(host.current!, {
+      config,
+      doc,
+      intro: "EL DONUT · CLICA O PREM QUALSEVOL TECLA PER COMENÇAR",
+      onState: (state) => {
+        const correct: [number, number] = [
+          state.seats[0]?.correct ?? 0,
+          state.seats[1]?.correct ?? 0,
+        ];
+        setProgress.current((q) =>
+          q.correct[0] === correct[0] && q.correct[1] === correct[1]
+            ? q
+            : { ...q, correct },
+        );
+      },
+    }).then((h) => {
+      if (disposed) {
+        h.destroy();
+        return;
+      }
+      handle.current = h;
+      setProgress.current((q) => ({ ...q, room: h.room }));
+    });
+
+    return () => {
+      disposed = true;
+      handle.current?.destroy();
+      handle.current = null;
+    };
+  }, [game.id, game.doc.id]);
+
+  function askRoom(): void {
+    const h = handle.current;
+    if (!h) return;
+    const m = h.game.match;
+    m.stop();
+    const entry = m.entry;
+    if (!entry) return;
+    const seat = m.snapshot.turn;
+    props.openAsk({
+      kind: "word",
+      seat,
+      heading: `${entry.contains ? "CONTÉ LA" : "COMENÇA PER"} ${entry.letter}`,
+      prompt: entry.clue,
+      options: [],
+      expected: { text: entry.answer, artist: "", option: -1 },
+      wildcard: false,
+    });
+  }
+
+  return (
+    <div class="ctl donut-ctl">
+      <div class="donut-host" ref={host} />
+      <div class="row">
+        <button class="wild" disabled={props.asking} onClick={askRoom}>
+          👥 Parar el temps i preguntar al públic
+        </button>
+        <span class="muted">
+          Punts del Donut: {show.players[0]} {props.progress.correct[0]} ·{" "}
+          {show.players[1]} {props.progress.correct[1]} · tecles: H per a la
+          llista
+        </span>
+      </div>
+    </div>
+  );
+}

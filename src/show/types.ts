@@ -1,0 +1,525 @@
+import type { GameDoc } from "../doc/types";
+
+/**
+ * A *show* is one episode of the programme: two contestants, a running order
+ * of games and ad breaks, and a points table at the end.
+ *
+ * It is written once, in the admin's preparation screen (usually by pasting
+ * the script), and saved to the database. During the show the admin keeps a
+ * separate `Control` — where we are, who scored what, which wildcards are
+ * spent — and from the two of them derives the `Stage` that the big screen
+ * and the phones read. Those screens never load the show itself.
+ */
+export interface Show {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  /** Always two: the left and the right of the stage. */
+  players: [string, string];
+  /** Games and breaks, in the order they happen. */
+  order: OrderItem[];
+  settings: ShowSettings;
+}
+
+export interface ShowSettings {
+  /**
+   * The script's donut rule is "en cas d'errar, seguiu jugant": a wrong
+   * answer costs the letter but not the turn. Turn this on for the classic
+   * rule where any mistake hands the table over.
+   */
+  donutWrongHandsOver: boolean;
+  /** Seconds on each donut clock. */
+  donutSeconds: number;
+  /** Points a member of the public gets for each correct answer. */
+  publicPoints: number;
+}
+
+export type OrderItem = GameItem | BreakItem;
+
+export interface BreakItem {
+  type: "break";
+  id: string;
+  /** "Matalassos" — shown on the big screen as PUBLICITAT · MATALASSOS. */
+  label: string;
+}
+
+export type GameItem = SpellingGame | SongGame | QuoteGame | DonutGame;
+
+export type GameKind = GameItem["type"];
+
+interface GameBase {
+  id: string;
+  title: string;
+}
+
+/** Picalletres: the host reads a word and its definition; spell it. */
+export interface SpellingGame extends GameBase {
+  type: "spelling";
+  points: number;
+  items: SpellingItem[];
+}
+
+export interface SpellingItem {
+  id: string;
+  word: string;
+  definition: string;
+  /** Which contestant gets it: 0 left, 1 right. Alternates by default. */
+  seat: number;
+}
+
+/** Endevina la cançó: a few seconds of a song, buzzer, title and artist. */
+export interface SongGame extends GameBase {
+  type: "song";
+  /** For the title. */
+  points: number;
+  /** Extra, and only together with the title. */
+  artistPoints: number;
+  items: SongItem[];
+}
+
+export interface SongItem {
+  id: string;
+  title: string;
+  artist: string;
+  year: string;
+  /** The anecdote the host reads after the reveal. */
+  blurb: string;
+  /** Seconds of the clip to play: the phase it belongs to (7, 3, 1). */
+  seconds: number;
+}
+
+/** Qui ho ha dit?: a quote and two names. */
+export interface QuoteGame extends GameBase {
+  type: "quote";
+  points: number;
+  items: QuoteItem[];
+}
+
+export interface QuoteItem {
+  id: string;
+  quote: string;
+  /** Exactly two. */
+  options: QuoteOption[];
+  /** Index of the right option, or -1 while the script did not say. */
+  correct: number;
+  seat: number;
+}
+
+export interface QuoteOption {
+  /** What is shown: "Mercè Rodoreda". */
+  label: string;
+  /** Shown only at the reveal: "La mort i la primavera". */
+  note: string;
+}
+
+/** The final: the alphabet game that the rest of this app is built around. */
+export interface DonutGame extends GameBase {
+  type: "donut";
+  /** Per letter right. */
+  points: number;
+  doc: GameDoc;
+}
+
+export type Seat = 0 | 1;
+
+export const WILDCARDS = [
+  { id: "call", icon: "📞", label: "Trucada" },
+  { id: "ai", icon: "🤖", label: "IA" },
+  { id: "public", icon: "👥", label: "Públic" },
+] as const;
+
+export type WildcardId = (typeof WILDCARDS)[number]["id"];
+
+export const GAME_LABEL: Record<GameKind, string> = {
+  spelling: "Picalletres",
+  song: "Endevina la cançó",
+  quote: "Qui ho ha dit?",
+  donut: "El Donut",
+};
+
+// --- the admin's running state ---------------------------------------------
+
+/**
+ * Everything the admin has done during the show, saved as it changes so a
+ * reloaded admin tab carries on where it was.
+ */
+export interface Control {
+  showId: string;
+  /** What the big screen is showing. */
+  scene: SceneKind;
+  /** Index into `show.order` while `scene` is "game" or "break". */
+  step: number;
+  /** Per game id. */
+  progress: Record<string, GameProgress>;
+  /** Hand corrections to the score, per game id, per seat. */
+  adjust: Record<string, [number, number]>;
+  /** Wildcards spent, per seat. */
+  wildcards: [WildcardId[], WildcardId[]];
+  /** The question currently put to the public, if any. */
+  ask: PublicAsk | null;
+  /** Bumped every time a new public question opens. */
+  askSeq: number;
+  /** The winner card: hidden name until the admin reveals it. */
+  winnerRevealed: boolean;
+}
+
+export type SceneKind = "lobby" | "game" | "break" | "scores" | "winner";
+
+export type GameProgress =
+  SpellingProgress | SongProgress | QuoteProgress | DonutProgress;
+
+export type Mark = "open" | "correct" | "wrong";
+
+export interface SpellingProgress {
+  type: "spelling";
+  index: number;
+  /** The questions the per-question arrays below refer to, in order. */
+  ids?: string[];
+  marks: Mark[];
+  /** The word is on the big screen. */
+  revealed: boolean;
+}
+
+export interface SongProgress {
+  type: "song";
+  index: number;
+  /** The questions the per-question arrays below refer to, in order. */
+  ids?: string[];
+  /** Who rang the bell for the song on the table, -1 nobody yet. */
+  buzzed: number;
+  /** Seats that already failed this song, so the rebound goes to the other. */
+  failed: number[];
+  results: (SongResult | null)[];
+  revealed: boolean;
+  /** The clip is playing — for the equaliser on the big screen. */
+  playing: boolean;
+}
+
+export interface SongResult {
+  /** Who scored, or -1 for nobody. */
+  seat: number;
+  title: boolean;
+  artist: boolean;
+}
+
+export interface QuoteProgress {
+  type: "quote";
+  index: number;
+  /** The questions the per-question arrays below refer to, in order. */
+  ids?: string[];
+  /** The option the contestant chose, per item, or -1. */
+  chosen: number[];
+  revealed: boolean;
+}
+
+export interface DonutProgress {
+  type: "donut";
+  /** Letters right, per seat, as last reported by the console. */
+  correct: [number, number];
+  /** The donut room, so the big screen can follow the board. */
+  room: string;
+}
+
+/**
+ * A question put to the public — the "comodí del públic", or the donut's own
+ * rule of stopping the clock to ask the room.
+ */
+export interface PublicAsk {
+  /** Unique per show, so answers to an old question cannot leak into a new one. */
+  id: string;
+  kind: AskKind;
+  /** Who used the wildcard, -1 for none. */
+  seat: number;
+  /** The definition, the clue, or the quote. */
+  prompt: string;
+  /** Donut: "STARTS WITH C". Spelling: "PARAULA 3". */
+  heading: string;
+  /** Quote: the two names. */
+  options: string[];
+  /** Kept on the admin side; the stage only gets it at the reveal. */
+  expected: AskExpected;
+  phase: "open" | "closed" | "revealed";
+  /** Admin overrides of the automatic marking, by normalised answer key. */
+  overrides: Record<string, boolean>;
+  /** Set when points have been handed out, so it is never done twice. */
+  scored: boolean;
+  /** Worked out once, at the reveal. */
+  result: AskResult | null;
+}
+
+export type AskKind = "spell" | "song" | "quote" | "word";
+
+export interface AskExpected {
+  /** spell / word: the word. song: the title. quote: the right name. */
+  text: string;
+  /** song only. */
+  artist: string;
+  /** quote only: index of the right option. */
+  option: number;
+}
+
+// --- what the big screen and the phones read -------------------------------
+
+/**
+ * Published by the admin on every change. Nothing in here is an answer that
+ * has not been revealed: a phone can read this path, so it holds only what
+ * the room is allowed to know.
+ */
+export interface Stage {
+  rev: number;
+  showId: string;
+  title: string;
+  scene: SceneKind;
+  players: StagePlayer[];
+  /** The game on stage, or null. */
+  game: StageGame | null;
+  breakLabel: string;
+  /** Points per game for the final table. */
+  table: { title: string; points: [number, number] }[];
+  /** -1 none yet, 2 a draw. Only meaningful in "winner". */
+  winner: number;
+  winnerRevealed: boolean;
+  ask: StageAsk | null;
+}
+
+export interface StagePlayer {
+  name: string;
+  total: number;
+  wildcardsUsed: WildcardId[];
+}
+
+export interface StageGame {
+  kind: GameKind;
+  title: string;
+  /** "PARAULA 3 DE 10", "FASE 2 · 3 SEGONS · CANÇÓ 2 DE 4". */
+  heading: string;
+  /** Seat answering, -1 for the buzzer or nobody. */
+  seat: number;
+  /** Definition or quote. Empty for songs. */
+  text: string;
+  options: string[];
+  playing: boolean;
+  /** Who rang the bell, -1 none. */
+  buzzed: number;
+  /** Per seat, a mark per question that seat has had. */
+  marks: [Mark[], Mark[]];
+  reveal: StageReveal | null;
+  /** The donut room to follow, for the donut. */
+  room: string;
+}
+
+export interface StageReveal {
+  /** The word, the song title, or the right name. */
+  answer: string;
+  /** Artist and year, or the quote's note. */
+  detail: string;
+  /** The song's anecdote. */
+  blurb: string;
+  /** How it went for the contestant. */
+  result: Mark;
+  /** Quote: which option is right, and which they chose. */
+  correct: number;
+  chosen: number;
+}
+
+export interface StageAsk {
+  id: string;
+  kind: AskKind;
+  seat: number;
+  heading: string;
+  prompt: string;
+  options: string[];
+  phase: PublicAsk["phase"];
+  /** Present once revealed. */
+  result: AskResult | null;
+}
+
+export interface AskResult {
+  answer: string;
+  detail: string;
+  total: number;
+  correct: number;
+  /** Quote: votes per option. */
+  tally: number[];
+  /** The most common answers, for a text question. */
+  top: { text: string; count: number; correct: boolean }[];
+}
+
+// --- the public -----------------------------------------------------------
+
+export interface Player {
+  name: string;
+  joinedAt: number;
+  points: number;
+}
+
+export interface Answer {
+  name: string;
+  at: number;
+  /** spell / word / song title. */
+  text: string;
+  /** song only. */
+  artist: string;
+  /** quote only. */
+  option: number;
+  /** Written by the admin at the reveal. */
+  correct?: boolean;
+  points?: number;
+}
+
+// --- helpers --------------------------------------------------------------
+
+export function shortId(prefix: string): string {
+  const rand = Math.random().toString(36).slice(2, 7);
+  return `${prefix}_${Date.now().toString(36)}${rand}`;
+}
+
+export function isGame(item: OrderItem | undefined): item is GameItem {
+  return !!item && item.type !== "break";
+}
+
+export function gamesOf(show: Show): GameItem[] {
+  return show.order.filter(isGame);
+}
+
+export function defaultSettings(): ShowSettings {
+  return { donutWrongHandsOver: false, donutSeconds: 180, publicPoints: 1 };
+}
+
+export function newControl(show: Show): Control {
+  return {
+    showId: show.id,
+    scene: "lobby",
+    step: 0,
+    progress: {},
+    adjust: {},
+    wildcards: [[], []],
+    ask: null,
+    askSeq: 0,
+    winnerRevealed: false,
+  };
+}
+
+/**
+ * A game's progress, created on first touch.
+ *
+ * Questions can be added, removed and reordered after the game has been
+ * played (a rehearsal, a late fix), so what was ruled is matched to the
+ * questions by id here, never by position.
+ */
+export function progressOf(control: Control, game: GameItem): GameProgress {
+  const existing = control.progress[game.id];
+  if (existing?.type === "spelling" && game.type === "spelling") {
+    const a = align(existing, existing.marks.length, game.items);
+    if (!a) return existing;
+    return {
+      ...existing,
+      ids: a.ids,
+      index: a.index,
+      marks: a.pick(existing.marks, "open"),
+      revealed: existing.revealed && !a.lost,
+    };
+  }
+  if (existing?.type === "song" && game.type === "song") {
+    const a = align(existing, existing.results.length, game.items);
+    if (!a) return existing;
+    return {
+      ...existing,
+      ids: a.ids,
+      index: a.index,
+      results: a.pick(existing.results, null),
+      ...(a.lost
+        ? { buzzed: -1, failed: [], revealed: false, playing: false }
+        : {}),
+    };
+  }
+  if (existing?.type === "quote" && game.type === "quote") {
+    const a = align(existing, existing.chosen.length, game.items);
+    if (!a) return existing;
+    return {
+      ...existing,
+      ids: a.ids,
+      index: a.index,
+      chosen: a.pick(existing.chosen, -1),
+      revealed: existing.revealed && !a.lost,
+    };
+  }
+  if (existing?.type === "donut" && game.type === "donut") return existing;
+  switch (game.type) {
+    case "spelling":
+      return {
+        type: "spelling",
+        index: 0,
+        ids: game.items.map((it) => it.id),
+        marks: game.items.map(() => "open"),
+        revealed: false,
+      };
+    case "song":
+      return {
+        type: "song",
+        index: 0,
+        ids: game.items.map((it) => it.id),
+        buzzed: -1,
+        failed: [],
+        results: game.items.map(() => null),
+        revealed: false,
+        playing: false,
+      };
+    case "quote":
+      return {
+        type: "quote",
+        index: 0,
+        ids: game.items.map((it) => it.id),
+        chosen: game.items.map(() => -1),
+        revealed: false,
+      };
+    case "donut":
+      return { type: "donut", correct: [0, 0], room: "" };
+  }
+}
+
+/**
+ * How to carry progress over to the questions as they are now, or null when
+ * nothing moved. Progress saved before it recorded ids is taken to follow the
+ * questions in order.
+ */
+function align(
+  p: { ids?: string[]; index: number },
+  length: number,
+  items: { id: string }[],
+) {
+  const ids = items.map((it) => it.id);
+  const old = p.ids ?? ids.slice(0, length);
+  if (old.length === ids.length && old.every((id, i) => id === ids[i]))
+    return null;
+  // Past the last question is "the game is over", and stays so.
+  const over = p.index >= old.length;
+  const at = over ? ids.length : ids.indexOf(old[p.index]);
+  return {
+    ids,
+    index: at < 0 ? Math.min(p.index, ids.length) : at,
+    /** The question on the table was removed. */
+    lost: at < 0,
+    pick: <T>(values: T[], fill: T): T[] =>
+      ids.map((id) => values[old.indexOf(id)] ?? fill),
+  };
+}
+
+/**
+ * Firebase drops empty arrays and turns sparse ones into objects, so anything
+ * read back from the database goes through here before it is trusted.
+ */
+export function arr<T>(value: unknown, length = 0, fill?: T): T[] {
+  let out: T[] = [];
+  if (Array.isArray(value)) out = value as T[];
+  else if (value && typeof value === "object") {
+    const obj = value as Record<string, T>;
+    const n = Math.max(0, ...Object.keys(obj).map((k) => Number(k) + 1));
+    out = Array.from({ length: n }, (_, i) => obj[i] as T);
+  }
+  if (length > out.length && fill !== undefined) {
+    out = [...out, ...Array(length - out.length).fill(fill)];
+  }
+  return out.map((v) => (v === undefined && fill !== undefined ? fill : v));
+}
