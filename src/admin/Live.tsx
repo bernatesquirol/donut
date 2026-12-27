@@ -30,6 +30,7 @@ import {
   SpellingControl,
   type AskSpec,
 } from "./Controllers";
+import { ReadOut } from "./TextBlocks";
 
 /**
  * The show, running. Left: where we are. Middle: the game on stage. Right:
@@ -104,6 +105,15 @@ export function Live(props: {
   const t = totals(show, control);
   const current = show.order[control.step];
   const game = control.scene === "game" && isGame(current) ? current : null;
+
+  // Which of the presenter's texts it is time for.
+  const now = game && progressOf(control, game);
+  const atStart = !!now && (now.type === "donut" || now.index === 0);
+  const atEnd =
+    !!now &&
+    game.type !== "donut" &&
+    now.type !== "donut" &&
+    now.index >= game.items.length;
 
   function go(scene: SceneKind, step = control!.step): void {
     update((c) => ({ ...c, scene, step }));
@@ -287,6 +297,7 @@ export function Live(props: {
         {control.scene === "game" && game ? (
           <section class="card">
             <h2>{game.title || GAME_LABEL[game.type]}</h2>
+            <ReadOut game={game} place="intro" open={atStart} />
             {game.type === "spelling" && (
               <SpellingControl
                 {...common}
@@ -319,6 +330,7 @@ export function Live(props: {
                 setProgress={(fn) => setProgress(game, fn)}
               />
             )}
+            <ReadOut game={game} place="outro" open={atEnd} />
           </section>
         ) : (
           <section class="card">

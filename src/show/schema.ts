@@ -15,10 +15,11 @@ import {
  * write. `settings` are the fields of the game itself; `item` is one
  * question, or for the donut one letter of a board.
  *
- * It is the plain JSON Schema vocabulary plus three keys of our own:
+ * It is the plain JSON Schema vocabulary plus a few keys of our own:
  *   x-widget  how to draw it, when the type is not enough
  *   x-next    what a new question takes from the one before it
  *   x-width   CSS width of its column
+ *   x-under   drawn under this other field instead of in a column of its own
  */
 export interface FieldSchema {
   type: "string" | "integer" | "boolean" | "array";
@@ -26,9 +27,10 @@ export interface FieldSchema {
   description?: string;
   default: unknown;
   minimum?: number;
-  "x-widget"?: "long" | "seat" | "letter" | "options" | "hidden";
+  "x-widget"?: "seat" | "letter" | "options" | "hidden";
   "x-next"?: "same" | "alternate";
   "x-width"?: string;
+  "x-under"?: string;
 }
 
 export interface ObjectSchema {
@@ -88,7 +90,6 @@ export const SCHEMAS: Record<GameKind, ProvaSchema> = {
           type: "string",
           title: "Definició",
           default: "",
-          "x-widget": "long",
         },
         seat: SEAT,
       },
@@ -111,7 +112,8 @@ export const SCHEMAS: Record<GameKind, ProvaSchema> = {
       properties: {
         seconds: {
           type: "integer",
-          title: "Seg.",
+          title: "Màx. seg.",
+          description: "Segons que sona com a màxim: 7, 3 o 1 segons la fase.",
           minimum: 0,
           default: 7,
           "x-next": "same",
@@ -129,8 +131,22 @@ export const SCHEMAS: Record<GameKind, ProvaSchema> = {
           type: "string",
           title: "Anècdota",
           default: "",
-          "x-widget": "long",
-          "x-width": "32%",
+          "x-width": "26%",
+        },
+        link: {
+          type: "string",
+          title: "YouTube",
+          description: "Enganxa l'enllaç del vídeo.",
+          default: "",
+          "x-width": "17%",
+        },
+        start: {
+          type: "integer",
+          title: "comença al segon",
+          description: "Des d'on sona, tant el vídeo com el fitxer.",
+          minimum: 0,
+          default: 0,
+          "x-under": "link",
         },
       },
       required: ["title", "artist"],
@@ -150,7 +166,6 @@ export const SCHEMAS: Record<GameKind, ProvaSchema> = {
           type: "string",
           title: "Frase",
           default: "",
-          "x-widget": "long",
         },
         options: {
           type: "array",
@@ -198,7 +213,6 @@ export const SCHEMAS: Record<GameKind, ProvaSchema> = {
           title: "Pista",
           description: "Una lletra sense pista queda fora de joc.",
           default: "",
-          "x-widget": "long",
         },
         answer: {
           type: "string",
@@ -208,10 +222,10 @@ export const SCHEMAS: Record<GameKind, ProvaSchema> = {
         },
         contains: {
           type: "boolean",
-          title: "Conté",
+          title: "conté la lletra",
           description: "La resposta conté la lletra en lloc de començar-hi.",
           default: false,
-          "x-width": "60px",
+          "x-under": "answer",
         },
       },
       required: ["clue", "answer"],

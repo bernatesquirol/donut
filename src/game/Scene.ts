@@ -15,6 +15,11 @@ import type { MatchView, QuestionRole, QuestionView } from "./view";
 export interface SceneTap {
   seat: number;
   index: number;
+  /**
+   * Where that contestant's question is drawn, as fractions of the scene, so
+   * an editor can put its form on top of it. Absent when it is not on screen.
+   */
+  box?: { x: number; y: number; w: number; h: number };
 }
 
 /** How much smaller the opponent's donut is on a contestant's own screen. */
@@ -148,6 +153,8 @@ export class Scene extends Container {
   private h = 0;
 
   onTap: (tap: SceneTap | null) => void = () => {};
+  /** Questions can be clicked too. For an editor; never on a live console. */
+  pickQuestions = false;
 
   constructor(private config: AppConfig) {
     super();
@@ -246,7 +253,7 @@ export class Scene extends Container {
     for (const rosco of this.roscos) rosco.destroy({ children: true });
     this.roscos = Array.from({ length: seats }, (_, seat) => {
       const rosco = new Rosco();
-      rosco.onPick = (index) => this.onTap({ seat, index });
+      rosco.onPick = (index) => this.tap(seat, index);
       this.addChild(rosco);
       return rosco;
     });
@@ -566,6 +573,22 @@ export class Scene extends Container {
     this.sides[ranked[ranked.length - 1].seat] = stacked ? "bottom" : "right";
   }
 
+  /** `panel` when a question was clicked; a letter finds its seat's own. */
+  private tap(seat: number, index: number, panel?: QuestionPanel): void {
+    const at = this.panels.find((p) => p.seat === seat);
+    const p = panel ?? at;
+    this.onTap({
+      seat,
+      index,
+      box: p && {
+        x: p.x / this.w,
+        y: p.y / this.h,
+        w: p.size.w / this.w,
+        h: p.size.h / this.h,
+      },
+    });
+  }
+
   /** Reconcile the panel objects and hand each one its box. */
   private drawPanels(placements: Placement[], columned: boolean): void {
     while (this.panels.length > placements.length) {
@@ -573,6 +596,15 @@ export class Scene extends Container {
     }
     while (this.panels.length < placements.length) {
       const panel = new QuestionPanel();
+      if (this.pickQuestions) {
+        panel.eventMode = "static";
+        panel.cursor = "text";
+        panel.on("pointertap", (e: FederatedPointerEvent) => {
+          if (panel.index < 0) return;
+          e.stopPropagation();
+          this.tap(panel.seat, panel.index, panel);
+        });
+      }
       this.panels.push(panel);
       this.addChildAt(panel, 0);
     }

@@ -1,5 +1,5 @@
 /**
- * The song clips, kept in the admin's browser.
+ * The song clips that are files, kept in the admin's browser.
  *
  * Only the admin's machine plays sound — it is the one plugged into the desk —
  * so the files never need to leave it. They go into IndexedDB during
@@ -111,6 +111,7 @@ export function matchFiles<
 export class ClipPlayer {
   private audio = new Audio();
   private url = "";
+  private start = 0;
   private timer = 0;
   /** Seconds to allow once sound actually starts; 0 = to the end. */
   private pending = 0;
@@ -145,17 +146,19 @@ export class ClipPlayer {
     return this.audio.currentTime;
   }
 
-  load(blob: Blob | null): void {
+  /** `start`: the second it plays from. */
+  load(blob: Blob | null, start = 0): void {
     this.stop();
     if (this.url) URL.revokeObjectURL(this.url);
+    this.start = start;
     this.url = blob ? URL.createObjectURL(blob) : "";
     this.audio.src = this.url;
   }
 
-  /** From the top, for `seconds` (0 = to the end). */
+  /** From its start, for `seconds` (0 = to the end). */
   play(seconds: number): void {
     if (!this.url) return;
-    this.audio.currentTime = 0;
+    this.audio.currentTime = this.start;
     this.run(seconds);
   }
 

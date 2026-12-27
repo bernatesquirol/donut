@@ -2,8 +2,10 @@ import { applyRows, parseRows } from "../doc/paste";
 import { newBoard, newLiveKey, type GameDoc } from "../doc/types";
 import {
   defaultSettings,
+  isGame,
   shortId,
   type DonutGame,
+  type GameItem,
   type OrderItem,
   type QuoteGame,
   type QuoteItem,
@@ -12,6 +14,7 @@ import {
   type SongGame,
   type SongItem,
   type SpellingGame,
+  type TextBlock,
 } from "./types";
 
 /**
@@ -34,8 +37,11 @@ import {
  * HTML and writes bold as **this** (`htmlToMarked`), and this file reads the
  * stars. Without them the right option is left unset for the admin to click.
  *
- * Everything unrecognised is ignored, and the preparation screen shows what
- * was understood before anything is saved.
+ * Everything else is what the presenter says, and it is kept as text blocks
+ * around the questions: before the first one it introduces the game, after
+ * the last one it concludes it. Text between two games introduces the next,
+ * and whatever follows the last game concludes that. A quote or a song that
+ * makes no sense becomes an unfinished question.
  */
 
 export interface ParseReport {
@@ -104,6 +110,17 @@ export function parseScript(
   const order: OrderItem[] = [];
   let section: Section = { kind: "none" };
   let showTitle = title;
+  /** Text found outside the games, waiting for the next one. */
+  let loose = "";
+  /** The block being written, so consecutive lines share it. */
+  let block: TextBlock | null = null;
+  /** The open game has had a question. */
+  let started = false;
+  /** And after it, the presenter is talking again. */
+  let aside = false;
+  /** There was a blank line before this one, and what came before that. */
+  let gap = false;
+  let before = "";
 
   const lines = text
     .replace(/\r\n?/g, "\n")
@@ -123,15 +140,52 @@ export function parseScript(
         break;
     }
     section = { kind: "none" };
+    block = null;
+    started = aside = false;
   }
 
-  for (const raw of lines) {
-    if (!raw) continue;
+  /** Put a new game in the order, introduced by the text before it. */
+  function begin<G extends GameItem>(game: G): G {
+    order.push(game);
+    if (loose) say(game, "intro", loose);
+    loose = "";
+    block = null;
+    return game;
+  }
+
+  /** The presenter's words: onto the open block, or a new one. */
+  function say(game: GameItem, place: TextBlock["place"], line: string): void {
+    const text = unstar(line);
+    // A bullet or a page number on its own says nothing.
+    if (!/\p{L}/u.test(text)) return;
+    if (block?.place === place) {
+      block.text = join(block.text, text, gap);
+      return;
+    }
+    block = { id: shortId("t"), place, text };
+    (game.texts ??= []).push(block);
+  }
+
+  for (const line of lines) {
+    if (!line) {
+      gap = true;
+      continue;
+    }
+    read(line);
+    gap = false;
+    before = line;
+  }
+  close();
+  const last = order.filter(isGame).at(-1);
+  if (last && loose) say(last, "outro", loose);
+
+  function read(raw: string): void {
     const k = key(raw);
 
-    if (!showTitle && /^EL DONUT$/.test(k)) {
-      showTitle = "El Donut";
-      continue;
+    // The programme's own title, not the final game.
+    if (/^EL DONUT$/.test(k) && order.length === 0) {
+      showTitle ||= "El Donut";
+      return;
     }
 
     // --- headings --------------------------------------------------------
@@ -143,7 +197,7 @@ export function parseScript(
         id: shortId("brk"),
         label: label || "Publicitat",
       });
-      continue;
+      return;
     }
     if (/^PICALLETRES$/.test(k)) {
       close();
@@ -154,9 +208,9 @@ export function parseScript(
         points: 1,
         items: [],
       };
-      order.push(game);
+      begin(game);
       section = { kind: "spelling", game };
-      continue;
+      return;
     }
     if (/^ENDEVINA LA CANCO$/.test(k)) {
       close();
@@ -168,9 +222,9 @@ export function parseScript(
         artistPoints: 1,
         items: [],
       };
-      order.push(game);
+      begin(game);
       section = { kind: "song", game, seconds: 7 };
-      continue;
+      return;
     }
     if (/^QUI HO HA DIT\??$/.test(k)) {
       close();
@@ -181,9 +235,9 @@ export function parseScript(
         points: 1,
         items: [],
       };
-      order.push(game);
+      begin(game);
       section = { kind: "quote", game, lines: [] };
-      continue;
+      return;
     }
     if (/^(EL )?DONUT$/.test(k) && order.length > 0) {
       close();
@@ -194,9 +248,9 @@ export function parseScript(
         points: 1,
         doc: emptyDoc(showTitle || "El Donut", players),
       };
-      order.push(game);
+      begin(game);
       section = { kind: "donut", game, board: -1, lines: [[], []] };
-      continue;
+      return;
     }
     // The donut's boards. "DONUT 1" may come without an "EL DONUT" heading.
     const boardHead = /^DONUT ([12])$/.exec(k);
@@ -210,39 +264,61 @@ export function parseScript(
           points: 1,
           doc: emptyDoc(showTitle || "El Donut", players),
         };
-        order.push(game);
+        begin(game);
         section = { kind: "donut", game, board: -1, lines: [[], []] };
       }
       section.board = Number(boardHead[1]) - 1;
-      continue;
+      return;
     }
 
-    // Stage directions belong to the presenter, not to a game.
-    if (/^SONA\b/.test(k) || /^BLOC\b/.test(k) || /^- .* -$/.test(raw))
-      continue;
+    if (/^BLOC\b/.test(k)) return;
+    // The final count is not part of the donut.
+    if (section.kind === "donut" && /^RECOMPTE\b/.test(k)) close();
+
+    if (section.kind === "none") {
+      if (/\p{L}/u.test(raw)) loose = join(loose, unstar(raw), gap);
+      return;
+    }
+
+    // --- the presenter ---------------------------------------------------
+    const phase = section.kind === "song" && /^(\d+)\s*SEGONS?$/.exec(k);
+    if (phase && section.kind === "song") {
+      section.seconds = Number(phase[1]);
+      return;
+    }
+    if (isQuestion(section.kind, raw)) {
+      started = true;
+      aside = false;
+      block = null;
+    } else {
+      const cue = /^SONA\b/.test(k) || /^- [^"“«()]* -$/.test(raw);
+      // A line that is not a question is usually the last one wrapping. It is
+      // the presenter again when a finished sentence and a blank line come
+      // before it.
+      if (started && gap && /[.!?)\]"”»*]$/.test(before)) aside = true;
+      if (!started || aside || cue) {
+        say(section.game, started ? "outro" : "intro", raw);
+        return;
+      }
+    }
 
     // --- content ---------------------------------------------------------
     switch (section.kind) {
       case "spelling":
         readSpelling(section.game, raw);
         break;
-      case "song": {
-        const phase = /^(\d+)\s*SEGONS?$/.exec(k);
-        if (phase) section.seconds = Number(phase[1]);
-        else readSong(section.game, raw, section.seconds);
+      case "song":
+        readSong(section.game, raw, section.seconds);
         break;
-      }
       case "quote":
         section.lines.push(raw);
         break;
       case "donut":
         if (section.board >= 0) section.lines[section.board].push(raw);
+        else say(section.game, "intro", raw);
         break;
     }
-    // A heading that ends the donut and is not one of ours: the final count.
-    if (section.kind === "donut" && /^RECOMPTE\b/.test(k)) close();
   }
-  close();
 
   // Defaults the script never spells out.
   for (const item of order) {
@@ -280,6 +356,33 @@ export function parseScript(
     },
     warnings,
   };
+}
+
+/** Does this line open a question of its game, rather than carry one on? */
+function isQuestion(kind: GameItem["type"], line: string): boolean {
+  switch (kind) {
+    case "spelling":
+      return SPELLING_LINE.test(line);
+    case "song":
+      return /^[-–•]\s*\S/.test(line) && !/ -$/.test(line);
+    case "quote":
+      return /^[-–•·]\s*\S/.test(line) || /^(\*\*)?["“«]/.test(line);
+    case "donut":
+      return /^(\*\*)?\p{L}{1,2}(\*\*)?\s*[-–—.:)\]]\s*\S/u.test(line);
+  }
+}
+
+/** One more line of prose: a new paragraph, a new line, or the same one. */
+function join(text: string, line: string, gap: boolean): string {
+  if (!text) return line;
+  if (gap) return `${text}\n\n${line}`;
+  // A music cue is a line of its own, whatever it ends in.
+  const cue = /^sona\b/i;
+  const apart =
+    /[.!?:;)"”»]$/.test(text) ||
+    cue.test(line) ||
+    cue.test(text.slice(text.lastIndexOf("\n") + 1));
+  return text + (apart ? "\n" : " ") + line;
 }
 
 // --- Picalletres -------------------------------------------------------------
@@ -340,9 +443,20 @@ function readSong(game: SongGame, line: string, seconds: number): void {
     });
     return;
   }
+  if (/^[-–•]\s*\S/.test(line)) {
+    // A song with no artist to be found; the empty field is flagged.
+    game.items.push({
+      id: shortId("s"),
+      title: unstar(line.replace(/^[-–•]\s*/, "")),
+      artist: "",
+      year: "",
+      blurb: "",
+      seconds,
+    });
+    return;
+  }
   const last: SongItem | undefined = game.items[game.items.length - 1];
-  if (last && !/^[-–•]/.test(line))
-    last.blurb = `${last.blurb} ${unstar(line)}`.trim();
+  if (last) last.blurb = `${last.blurb} ${unstar(line)}`.trim();
 }
 
 function capitalise(s: string): string {
@@ -357,7 +471,7 @@ function finishQuotes(
   warnings: string[],
 ): void {
   // Each quote starts with a dash; anything else is the line above wrapping.
-  // The intro paragraph has no dash and comes first, so it is dropped.
+  // The intro paragraph has no dash and comes first, so read() has already kept it.
   const blocks: string[] = [];
   for (const line of lines) {
     // A dash, or — when a Word bullet list lost its bullets — the opening
@@ -370,7 +484,20 @@ function finishQuotes(
   for (const block of blocks) {
     const item = readQuote(block);
     if (!item) {
-      warnings.push(`Qui ho ha dit?: no entenc «${block.slice(0, 50)}…»`);
+      const text = unstar(block);
+      warnings.push(
+        `Qui ho ha dit?: no hi trobo les dues opcions a «${text.slice(0, 50)}…» — l'he deixada a la prova perquè l'acabis.`,
+      );
+      game.items.push({
+        id: shortId("q"),
+        quote: text,
+        options: [
+          { label: "", note: "" },
+          { label: "", note: "" },
+        ],
+        correct: -1,
+        seat: 0,
+      });
       continue;
     }
     if (item.correct < 0) {
@@ -384,7 +511,9 @@ function finishQuotes(
 
 /** The options are the last top-level bracket group: "(A o B)". */
 function readQuote(block: string): QuoteItem | null {
-  const text = block.trim();
+  // Stray stars, bullets and full stops after the bracket are not a reason
+  // to give up on the quote.
+  const text = block.replace(/[\s*.,;\-–•·]+$/, "");
   if (!text.endsWith(")")) return null;
 
   // Walk back to the "(" that opens the final group, minding nesting —
@@ -521,7 +650,9 @@ export function htmlToMarked(html: string): string {
 
   function walk(node: Node, bold: boolean): void {
     if (node.nodeType === Node.TEXT_NODE) {
-      const t = node.textContent ?? "";
+      // A line break in the source is just a space, as it is on the page:
+      // Word wraps its HTML at 80 columns, through bullets and names alike.
+      const t = (node.textContent ?? "").replace(/[ \t\r\n]+/g, " ");
       if (!t) return;
       if (bold && t.trim()) {
         const lead = t.match(/^\s*/)?.[0] ?? "";

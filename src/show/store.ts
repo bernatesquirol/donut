@@ -1,5 +1,11 @@
 import { paths, type Current, type Db } from "./db";
-import type { Control, Show, Stage } from "./types";
+import {
+  shortId,
+  type Control,
+  type GameItem,
+  type Show,
+  type Stage,
+} from "./types";
 
 /**
  * Shows, controls and stages go into the database as JSON strings.
@@ -34,7 +40,27 @@ export async function saveShow(db: Db, show: Show): Promise<void> {
 
 export async function loadShow(db: Db, id: string): Promise<Show | null> {
   const stored = await db.get<Stored>(paths.show(id));
-  return stored?.json ? (JSON.parse(stored.json) as Show) : null;
+  return stored?.json ? upgrade(JSON.parse(stored.json) as Show) : null;
+}
+
+/** Shows saved while loose text was a list of lines, `unread`. */
+export function upgrade(show: Show): Show {
+  return {
+    ...show,
+    order: show.order.map((item) => {
+      if (!("unread" in item)) return item;
+      const { unread, ...rest } = item as GameItem & { unread?: string[] };
+      if (!unread?.length) return rest as GameItem;
+      const text = unread.join("\n");
+      return {
+        ...rest,
+        texts: [
+          ...(rest.texts ?? []),
+          { id: shortId("t"), place: "intro", text },
+        ],
+      } as GameItem;
+    }),
+  };
 }
 
 export async function deleteShow(db: Db, id: string): Promise<void> {

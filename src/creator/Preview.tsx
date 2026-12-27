@@ -14,6 +14,7 @@ interface Props {
   doc: GameDoc;
   selection: Selection | null;
   onTap: (tap: SceneTap | null) => void;
+  pickQuestions?: boolean;
 }
 
 /**
@@ -28,7 +29,13 @@ interface Props {
  * shows which letters are playable and where the round would start. Clicking
  * a letter selects it in the form.
  */
-export function Preview({ config, doc, selection, onTap }: Props) {
+export function Preview({
+  config,
+  doc,
+  selection,
+  onTap,
+  pickQuestions,
+}: Props) {
   const host = useRef<HTMLDivElement>(null);
   const game = useRef<GameHandle | null>(null);
 
@@ -46,6 +53,7 @@ export function Preview({ config, doc, selection, onTap }: Props) {
       config,
       doc: latest.current.doc,
       onTap: (tap) => latest.current.onTap(tap),
+      pickQuestions,
     }).then((h) => {
       if (cancelled) {
         h.destroy();

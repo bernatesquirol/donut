@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { loadConfig } from "../config";
 import { startConsole, type ConsoleHandle } from "../game/console";
-import { ClipPlayer, loadClip } from "../show/audio";
+import { SongPlayer, soundOf, type SoundState } from "../show/song";
 import type {
   AskExpected,
   AskKind,
@@ -221,35 +221,48 @@ function ItemDots(props: {
 export function SongControl(props: Common<SongGame, SongProgress>) {
   const { game, progress: p, setProgress, show } = props;
   const item = game.items[p.index];
-  const player = useRef<ClipPlayer | null>(null);
-  const [clipName, setClipName] = useState<string | null>(null);
+  const player = useRef<SongPlayer | null>(null);
+  const video = useRef<HTMLDivElement>(null);
+  const [sound, setSound] = useState<{
+    state: SoundState;
+    message: string;
+    video: boolean;
+  }>({ state: "loading", message: "", video: false });
 
   useEffect(() => {
-    const cp = new ClipPlayer();
-    cp.onState = (playing) =>
+    const sp = new SongPlayer(video.current!);
+    sp.onPlaying = (playing) =>
       setProgress((q) => (q.playing === playing ? q : { ...q, playing }));
-    player.current = cp;
+    sp.onState = (state, message) =>
+      setSound((s) => ({ ...s, state, message }));
+    player.current = sp;
     return () => {
-      cp.destroy();
+      sp.destroy();
       setProgress((q) => ({ ...q, playing: false }));
     };
   }, []);
 
   useEffect(() => {
     let cancelled = false;
-    setClipName(null);
     player.current?.load(null);
+    setSound({ state: "loading", message: "", video: false });
     if (!item) return;
-    void loadClip(show.id, item.id).then((clip) => {
+    void soundOf(show.id, item).then((s) => {
       if (cancelled) return;
-      player.current?.load(clip?.blob ?? null);
-      setClipName(clip?.name ?? "");
+      setSound({
+        state: "loading",
+        message: "",
+        video: s?.kind === "youtube",
+      });
+      player.current?.load(s);
     });
     return () => {
       cancelled = true;
     };
-  }, [item?.id]);
+  }, [item?.id, item?.link, item?.start]);
 
+  // After an error too: trying again is sometimes all it takes.
+  const ready = sound.state === "ready" || sound.state === "error";
   const play = () => player.current?.play(item?.seconds ?? 0);
   const buzz = (seat: number) => {
     player.current?.stop();
@@ -310,6 +323,7 @@ export function SongControl(props: Common<SongGame, SongProgress>) {
   if (!item) {
     return (
       <div class="ctl">
+        <div key="video" class="song-video" ref={video} hidden />
         <div class="ctl-big">Fi d'Endevina la cançó</div>
         <button onClick={() => go(-1)}>← Tornar a l'última cançó</button>
       </div>
@@ -321,6 +335,9 @@ export function SongControl(props: Common<SongGame, SongProgress>) {
 
   return (
     <div class="ctl">
+      {/* First here and on the "fi" screen, so it is the same element: moving
+          a video's frame reloads it. */}
+      <div key="video" class="song-video" ref={video} hidden={!sound.video} />
       <div class="ctl-kicker">
         FASE {phases.indexOf(item.seconds) + 1} · {item.seconds} s · CANÇÓ{" "}
         {p.index + 1} DE {game.items.length}
@@ -332,21 +349,23 @@ export function SongControl(props: Common<SongGame, SongProgress>) {
       <div class="ctl-small">{item.blurb}</div>
 
       <div class="row audio-row">
-        {clipName === "" && (
+        {sound.state === "none" && (
           <span class="error">
-            No hi ha àudio carregat per aquesta cançó (Preparació).
+            Aquesta cançó no té ni fitxer ni enllaç de YouTube (Preparació).
           </span>
         )}
-        <button class="primary" disabled={!clipName} onClick={play}>
+        {sound.state === "error" && <span class="error">{sound.message}</span>}
+        {sound.state === "loading" && <span class="muted">Carregant…</span>}
+        <button class="primary" disabled={!ready} onClick={play}>
           ▶ {item.seconds} s <kbd>Espai</kbd>
         </button>
-        <button disabled={!clipName} onClick={() => player.current?.more(3)}>
+        <button disabled={!ready} onClick={() => player.current?.more(3)}>
           +3 s
         </button>
-        <button disabled={!clipName} onClick={() => player.current?.more(0)}>
+        <button disabled={!ready} onClick={() => player.current?.more(0)}>
           ▶ Continuar
         </button>
-        <button disabled={!clipName} onClick={() => player.current?.stop()}>
+        <button disabled={!ready} onClick={() => player.current?.stop()}>
           ■ Parar
         </button>
         <span class={p.playing ? "live-dot on" : "live-dot"}>
@@ -573,7 +592,11 @@ export function DonutControl(props: Common<DonutGame, DonutProgress>) {
     // The script's rule unless the show says otherwise: a wrong answer costs
     // the letter, not the turn.
     config.game.strikes = show.settings.donutWrongHandsOver ? 1 : 1000;
-    const doc = { ...game.doc, timeLimit: show.settings.donutSeconds || 180 };
+    const doc = {
+      ...game.doc,
+      title: game.title || game.doc.title,
+      timeLimit: show.settings.donutSeconds || 180,
+    };
 
     void startConsole(host.current!, {
       config,

@@ -29,6 +29,17 @@ export function absoluteLink(path: string): string {
   return new URL(link(path), window.location.origin).href;
 }
 
+/**
+ * A link for another device. "localhost" on a phone is the phone itself, so in
+ * dev it becomes this computer's address on the Wi-Fi.
+ */
+export function deviceLink(path: string): string {
+  const url = new URL(absoluteLink(path));
+  const lan = import.meta.env.VITE_LAN_HOST;
+  if (lan && url.hostname === "localhost") url.hostname = lan;
+  return url.href;
+}
+
 export function normalisePath(pathname: string): string {
   let path = pathname;
   if (BASE && path.startsWith(BASE)) path = path.slice(BASE.length);

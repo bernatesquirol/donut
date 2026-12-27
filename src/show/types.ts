@@ -51,6 +51,15 @@ export type GameKind = GameItem["type"];
 interface GameBase {
   id: string;
   title: string;
+  /** What the presenter says around the questions. Never on a screen. */
+  texts?: TextBlock[];
+}
+
+export interface TextBlock {
+  id: string;
+  /** Before the questions, or after them. */
+  place: "intro" | "outro";
+  text: string;
 }
 
 /** Picalletres: the host reads a word and its definition; spell it. */
@@ -87,6 +96,10 @@ export interface SongItem {
   blurb: string;
   /** Seconds of the clip to play: the phase it belongs to (7, 3, 1). */
   seconds: number;
+  /** A YouTube link, for when there is no file on the admin's machine. */
+  link?: string;
+  /** The second to play from. */
+  start?: number;
 }
 
 /** Qui ho ha dit?: a quote and two names. */

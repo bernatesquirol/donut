@@ -1,7 +1,8 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { hasClips, matchFiles, saveClip, deleteClip } from "../show/audio";
 import { htmlToMarked, parseScript, renamePlayers } from "../show/parse";
+import { linkOf, SongPlayer, soundOf } from "../show/song";
 import { newGame, SCHEMAS } from "../show/schema";
 import {
   GAME_LABEL,
@@ -15,27 +16,31 @@ import {
 } from "../show/types";
 import { DonutEditor } from "./DonutEditor";
 import { ItemsEditor, SettingsEditor } from "./ItemsEditor";
+import { TextBlocks } from "./TextBlocks";
+import type { SaveState } from "./useShow";
+
+const SAVE_LABEL: Record<SaveState, string> = {
+  saved: "✓ Tot desat",
+  pending: "Desant…",
+  saving: "Desant…",
+  failed:
+    "No s'ha pogut desar. Ho torno a provar sol; de moment queda guardat en aquest navegador.",
+  conflict: "Aturat: la sessió ha canviat des d'un altre lloc (mira a dalt).",
+};
 
 /**
  * Preparation: paste the script, check what was understood, fix what was
- * not, load the song clips, save.
+ * not, load the song clips. It saves itself.
  */
 export function Prep(props: {
   show: Show;
   onChange: (show: Show) => void;
   onSave: () => void;
-  dirty: boolean;
-  saving: boolean;
+  state: SaveState;
 }) {
   const { show, onChange } = props;
   const [script, setScript] = useState("");
   const [warnings, setWarnings] = useState<string[]>([]);
-  /** Ids of the proves open for editing; the rest are shown to be read. */
-  const [editing, setEditing] = useState<string[]>([]);
-
-  function edit(id: string, on: boolean): void {
-    setEditing((ids) => [...ids.filter((x) => x !== id), ...(on ? [id] : [])]);
-  }
 
   function interpret(): void {
     if (!script.trim()) return;
@@ -99,9 +104,7 @@ export function Prep(props: {
   }
 
   function addGame(type: GameKind): void {
-    const game = newGame(type, show);
-    onChange({ ...show, order: [...show.order, game] });
-    edit(game.id, true);
+    onChange({ ...show, order: [...show.order, newGame(type, show)] });
   }
 
   return (
@@ -229,14 +232,6 @@ export function Prep(props: {
               {i + 1}.{" "}
               {item.type === "break" ? "Publicitat" : GAME_LABEL[item.type]}
             </h2>
-            {item.type !== "break" && (
-              <button
-                class={editing.includes(item.id) ? "sm primary" : "sm"}
-                onClick={() => edit(item.id, !editing.includes(item.id))}
-              >
-                {editing.includes(item.id) ? "✓ Fet" : "✎ Editar"}
-              </button>
-            )}
             <button class="sm" onClick={() => move(i, -1)} disabled={i === 0}>
               ↑
             </button>
@@ -264,9 +259,8 @@ export function Prep(props: {
             <GameEditor
               show={show}
               game={item}
-              editing={editing.includes(item.id)}
-              onEdit={() => edit(item.id, true)}
               onChange={(g) => setItem(i, g)}
+              onShow={onChange}
             />
           )}
         </section>
@@ -287,19 +281,13 @@ export function Prep(props: {
       </section>
 
       <div class="savebar">
-        <span class="muted grow">
-          {props.saving
-            ? "Desant…"
-            : props.dirty
-              ? "Canvis sense desar"
-              : "Desat"}
-        </span>
+        <span class="muted grow">{SAVE_LABEL[props.state]}</span>
         <button
           class="primary"
-          disabled={!props.dirty || props.saving}
+          disabled={props.state !== "pending" && props.state !== "failed"}
           onClick={props.onSave}
         >
-          Desar la sessió
+          Desar ara
         </button>
       </div>
     </div>
@@ -310,27 +298,25 @@ export function Prep(props: {
 function GameEditor(props: {
   show: Show;
   game: GameItem;
-  editing: boolean;
-  onEdit: () => void;
   onChange: (game: GameItem) => void;
+  /** For what the donut shows but the whole session owns. */
+  onShow: (show: Show) => void;
 }) {
-  const { show, game, editing, onEdit, onChange } = props;
+  const { show, game, onChange, onShow } = props;
   const schema = SCHEMAS[game.type];
   const common = {
     schema: schema.item,
     noun: schema.noun,
     players: show.players,
-    editing,
-    onEdit,
   };
   return (
     <div>
       <SettingsEditor
         schema={schema.settings}
         value={game}
-        editing={editing}
         onChange={onChange}
       />
+      <TextBlocks game={game} place="intro" onChange={onChange} />
       {game.type === "spelling" && (
         <ItemsEditor
           {...common}
@@ -362,11 +348,14 @@ function GameEditor(props: {
           game={game}
           players={show.players}
           seconds={show.settings.donutSeconds}
-          editing={editing}
-          onEdit={onEdit}
           onChange={onChange}
+          onPlayers={(players) => onShow(renamePlayers(show, players))}
+          onSeconds={(donutSeconds) =>
+            onShow({ ...show, settings: { ...show.settings, donutSeconds } })
+          }
         />
       )}
+      <TextBlocks game={game} place="outro" onChange={onChange} />
     </div>
   );
 }
@@ -392,6 +381,40 @@ function SongClips(props: {
   useEffect(() => {
     void refresh();
   }, [showId, ids]);
+
+  // Trying a song out, exactly as the show will play it.
+  const video = useRef<HTMLDivElement>(null);
+  const player = useRef<SongPlayer | null>(null);
+  const [trying, setTrying] = useState<{
+    id: string;
+    video: boolean;
+    playing: boolean;
+    error: string;
+  } | null>(null);
+
+  useEffect(() => () => player.current?.destroy(), []);
+
+  async function attempt(song: SongItem): Promise<void> {
+    if (trying?.id === song.id && trying.playing) {
+      player.current?.stop();
+      return;
+    }
+    const sound = await soundOf(showId, song);
+    if (!sound || !video.current) return;
+    const sp = (player.current ??= new SongPlayer(video.current));
+    sp.onPlaying = (playing) => setTrying((t) => t && { ...t, playing });
+    sp.onState = (state, error) => {
+      if (state === "ready") sp.play(song.seconds);
+      setTrying((t) => t && { ...t, error });
+    };
+    setTrying({
+      id: song.id,
+      video: sound.kind === "youtube",
+      playing: false,
+      error: "",
+    });
+    sp.load(sound);
+  }
 
   async function dropAll(files: FileList | null): Promise<void> {
     if (!files?.length) return;
@@ -431,28 +454,61 @@ function SongClips(props: {
         </label>
       </div>
       <p class="muted">
-        Els àudios es guarden en aquest navegador (només sona l'ordinador de
-        l'admin). Si canvieu d'ordinador, torneu-los a carregar.
+        Només sona l'ordinador de l'admin. Els enllaços de YouTube es desen amb
+        la sessió; els fitxers es queden en aquest navegador i, si canvieu
+        d'ordinador, s'han de tornar a carregar. Si una cançó té totes dues
+        coses, sona el fitxer. Prova cada enllaç abans del programa: YouTube hi
+        pot posar anuncis, i alguns vídeos no deixen sonar fora de la seva web.
       </p>
-      {props.children((song) =>
-        clips[song.id] ? (
-          <span class="ok" title={clips[song.id]}>
-            ♪ {clips[song.id].slice(0, 18)}{" "}
-            <button class="sm" onClick={() => void drop(song.id)}>
-              ✕
-            </button>
-          </span>
-        ) : (
-          <label class="file-button sm">
-            Triar…
-            <input
-              type="file"
-              accept="audio/*"
-              onChange={(e) => void one(song.id, e.currentTarget.files?.[0])}
-            />
-          </label>
-        ),
-      )}
+      <div class="song-video" ref={video} hidden={!trying?.video} />
+      {trying?.error && <p class="error">{trying.error}</p>}
+      {props.children((song) => {
+        const file = clips[song.id];
+        const link = linkOf(song);
+        const on = trying?.id === song.id && trying.playing;
+        return (
+          <div class="song-sound">
+            {(file || link) && (
+              <button class="sm" onClick={() => void attempt(song)}>
+                {on ? "■ Parar" : `▶ Provar ${song.seconds || ""} s`}
+              </button>
+            )}
+            {file ? (
+              <span class="ok" title={file}>
+                ♪ {file.slice(0, 14)}{" "}
+                <button
+                  class="sm"
+                  title="Treure el fitxer"
+                  onClick={() => void drop(song.id)}
+                >
+                  ✕
+                </button>
+              </span>
+            ) : (
+              <>
+                {link && (
+                  <span class="ok">
+                    YouTube{link.start > 0 && ` · des de ${link.start} s`}
+                  </span>
+                )}
+                {!link && song.link?.trim() && (
+                  <span class="error">Enllaç no vàlid</span>
+                )}
+                <label class="file-button sm">
+                  Fitxer…
+                  <input
+                    type="file"
+                    accept="audio/*"
+                    onChange={(e) =>
+                      void one(song.id, e.currentTarget.files?.[0])
+                    }
+                  />
+                </label>
+              </>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

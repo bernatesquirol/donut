@@ -16,7 +16,7 @@ round, both around the same PixiJS scene the game runs.
 
 ```
 npm install
-npm run dev      # http://localhost:8080
+npm run dev      # http://localhost:8080, and on the Wi-Fi for phones (scan the QR on /screen)
 npm run build    # lint + tsc + vite build, exactly what CI runs
 npm run preview  # serve the built site exactly as it will be deployed
 ```
@@ -68,14 +68,20 @@ it all are built around that script.
 straight from Word or the PDF. [`src/show/parse.ts`](src/show/parse.ts)
 recognises the headings — `PICALLETRES`, `ENDEVINA LA CANÇÓ` (with its
 `7 segons` / `3 segon` / `1 segon` phases), `QUI HO HA DIT?`, `DONUT 1` /
-`DONUT 2`, `PUBLICITAT - …` — and ignores the presenter's prose and music
-cues. Pasting from Word keeps bold, which is how the script marks the right
+`DONUT 2`, `PUBLICITAT - …` — whatever is written around
+them. Pasting from Word keeps bold, which is how the script marks the right
 name of each quote. Check what was understood, fix anything in the tables,
-load the song clips (they stay in this browser's IndexedDB — only the admin's
-machine plays sound), and save. The session goes to Firebase.
+give each song its sound: a YouTube link with the second to start from, saved
+with the session, or a file, which stays in this browser's IndexedDB and wins
+over the link. Only the admin's machine plays sound, for the song's seconds and
+no more. The session saves itself to Firebase a second after the
+last change, and keeps unsaved changes in the browser until it has.
 
-Every prova is shown in full, with _Editar_ to change it and _Afegir_ to add a
-question; the donut has its real board on top. Those editors are drawn from a
+The presenter's own text becomes blocks that introduce or conclude each prova;
+Directe shows them to be read out, and no other screen does.
+
+Every prova is shown in full and every text is a field; on the donut, click a
+clue or a letter on the board itself. Those editors are drawn from a
 JSON Schema per prova in [`src/show/schema.ts`](src/show/schema.ts): to give a
 question a new field, add it there and to its type in `src/show/types.ts`.
 

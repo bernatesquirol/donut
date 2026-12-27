@@ -60,6 +60,17 @@ export class QuestionPanel extends Container {
     );
   }
 
+  /** Whose question is on it, and which letter. -1: none. */
+  get seat(): number {
+    return this.view?.seat ?? -1;
+  }
+  get index(): number {
+    return this.view?.index ?? -1;
+  }
+  get size(): { w: number; h: number } {
+    return { w: this.w, h: this.h };
+  }
+
   /**
    * What to say. Cheap enough to call on every match change.
    *

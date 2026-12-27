@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { renderSVG } from "uqr";
 import { loadConfig } from "../config";
-import { absoluteLink } from "../router";
+import { deviceLink } from "../router";
 import { leaderboard } from "../show/ask";
 import { createDb, paths } from "../show/db";
 import { followStage } from "../show/store";
@@ -32,7 +32,7 @@ export function ScreenApp() {
   const [answers, setAnswers] = useState(0);
   const [arrivals, setArrivals] = useState<{ id: string; name: string }[]>([]);
   const seen = useRef<Set<string> | null>(null);
-  const joinUrl = absoluteLink("/join");
+  const joinUrl = deviceLink("/join");
   const qr = useMemo(
     () =>
       renderSVG(joinUrl, {
