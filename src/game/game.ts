@@ -17,6 +17,8 @@ export interface GameOptions {
    */
   redaction?: Redaction;
   onTap?: (tap: SceneTap | null) => void;
+  /** Report clicks on the questions as well as on the letters. */
+  pickQuestions?: boolean;
   /**
    * After every match change, before the frame that shows it. This is where
    * a live round publishes from — the scene has already been given its view,
@@ -87,6 +89,7 @@ export async function createGame(
 
   const scene = new Scene(opts.config);
   if (opts.onTap) scene.onTap = opts.onTap;
+  scene.pickQuestions = opts.pickQuestions === true;
   app.stage.addChild(scene);
 
   const match = new Match(doc, matchOptions(doc, opts.config));

@@ -16,29 +16,32 @@ round, both around the same PixiJS scene the game runs.
 
 ```
 npm install
-npm run dev      # http://localhost:8080
+npm run dev      # http://localhost:8080, and on the Wi-Fi for phones (scan the QR on /screen)
 npm run build    # lint + tsc + vite build, exactly what CI runs
 npm run preview  # serve the built site exactly as it will be deployed
 ```
 
 ## The four surfaces
 
-| URL        | What it is                                  | Built with      |
-| ---------- | ------------------------------------------- | --------------- |
-| `/`        | the host's console, full-screen              | PixiJS          |
-| `/play`    | one contestant's screen, live                | PixiJS          |
-| `/creator` | authoring: a clue per letter, save, publish  | Preact          |
-| `/view`    | one published round, from a link             | Preact + PixiJS |
+| URL        | What it is                                  | Built with             |
+| ---------- | ------------------------------------------- | ---------------------- |
+| `/`        | the host's console, full-screen             | PixiJS                 |
+| `/play`    | one contestant's screen, live               | PixiJS                 |
+| `/creator` | authoring: a clue per letter, save, publish | Preact                 |
+| `/view`    | one published round, from a link            | Preact + PixiJS        |
+| `/admin`   | a whole show: prepare it, then run it       | Preact (+ the console) |
+| `/screen`  | the big screen behind the stage             | Preact + PixiJS        |
+| `/join`    | a phone in the audience                     | Preact                 |
 
 Each is a dynamic import, so opening the game never downloads the creator.
 
 `/` resolves its round in that order of preference:
 
-| URL              | Plays                                                  |
-| ---------------- | ------------------------------------------------------ |
-| `/`              | the last document saved in this browser, else the demo |
-| `/?id=<docId>`   | this browser's copy if it has one, else the published one |
-| `/?id=…&v=<hash>`| that exact published version, ignoring any local copy  |
+| URL               | Plays                                                     |
+| ----------------- | --------------------------------------------------------- |
+| `/`               | the last document saved in this browser, else the demo    |
+| `/?id=<docId>`    | this browser's copy if it has one, else the published one |
+| `/?id=…&v=<hash>` | that exact published version, ignoring any local copy     |
 
 So a published round is playable from a link on a machine that has never
 opened the creator — the console, keyboard and all, not just the board. The
@@ -55,26 +58,82 @@ contestant who has to answer it is sitting on. Not the expected answer, and
 not the other donut's question: it is a link, and anyone with the link can
 open it.
 
+## A whole show
+
+The programme is more than the donut: four games, ad breaks, three wildcards
+per contestant and a points table, read off a script. The three routes above
+it all are built around that script.
+
+**Preparation (`/admin` → Preparació).** Paste the episode script as it is,
+straight from Word or the PDF. [`src/show/parse.ts`](src/show/parse.ts)
+recognises the headings — `PICALLETRES`, `ENDEVINA LA CANÇÓ` (with its
+`7 segons` / `3 segon` / `1 segon` phases), `QUI HO HA DIT?`, `DONUT 1` /
+`DONUT 2`, `PUBLICITAT - …` — whatever is written around
+them. Pasting from Word keeps bold, which is how the script marks the right
+name of each quote. Check what was understood, fix anything in the tables,
+give each song its sound: a YouTube link with the second to start from, saved
+with the session, or a file, which stays in this browser's IndexedDB and wins
+over the link. Only the admin's machine plays sound, for the song's seconds and
+no more. The session saves itself to Firebase a second after the
+last change, and keeps unsaved changes in the browser until it has.
+
+The presenter's own text becomes blocks that introduce or conclude each prova;
+Directe shows them to be read out, and no other screen does.
+
+Every prova is shown in full and every text is a field; on the donut, click a
+clue or a letter on the board itself. Those editors are drawn from a
+JSON Schema per prova in [`src/show/schema.ts`](src/show/schema.ts): to give a
+question a new field, add it there and to its type in `src/show/types.ts`.
+
+**Running it (`/admin` → Directe).** _Obrir aquesta sessió a les pantalles_
+points `donut-live/current` at the session, and every `/screen` and `/join`
+that is connected follows — one link per role, never one per episode. The
+admin moves the big screen through the running order, rules each question,
+marks wildcards, and corrects scores by hand. The donut runs the real console
+inside the admin page, keyboard and all. The admin's state is saved as it
+changes, so a reloaded tab carries on.
+
+**The public.** People scan the QR, type a name (it pops up on the big screen),
+and wait. When a contestant spends the public wildcard — or the donut's clock is
+stopped to ask the room — the question appears on every phone: a Catalan
+on-screen keyboard for spelling and the donut (the phone's own keyboard, with
+its dictionary, never opens), two text boxes for a song, two buttons for a
+quote. Answers are marked automatically ([`src/show/judge.ts`](src/show/judge.ts):
+exact spelling for Picalletres, forgiving for the rest), the admin can flip any
+group of identical answers, and _Mostrar el resultat_ puts the result on the
+big screen and the points on each name.
+
+**What the screens can read.** The big screen and the phones read a `Stage`
+([`src/show/stage.ts`](src/show/stage.ts)) the admin publishes, not the
+session, and a stage never carries an answer before it is revealed — the same
+rule as the donut's `LiveMatch`. The database rules for `donut-shows` and
+`donut-live` are open, by choice; the session itself is readable by anyone who
+goes looking.
+
+**The donut's rule.** The script says _en cas d'errar, seguiu jugant_: a wrong
+answer costs the letter, not the turn. That is the default for a show (a strike
+limit nobody reaches); a checkbox in the preparation restores the classic rule.
+
 ## The keys
 
 Everything the host does mid-round is a key, because the clock is running
 while they do it. Press `H` in the game for this list on screen.
 
-| Key         | What it does                                       |
-| ----------- | -------------------------------------------------- |
-| `SPACE`     | start or pause the clock                           |
-| `ENTER`     | right — scores, and the clock keeps running        |
-| `BACKSPACE` | wrong — scores, stops the clock, hands over        |
-| `P`         | pass — hands over, and the letter comes back later |
-| `TAB`       | change contestant, pausing the clock               |
-| `←` `→`     | move to another letter without ruling this one     |
+| Key         | What it does                                         |
+| ----------- | ---------------------------------------------------- |
+| `SPACE`     | start or pause the clock                             |
+| `ENTER`     | right — scores, and the clock keeps running          |
+| `BACKSPACE` | wrong — scores, stops the clock, hands over          |
+| `P`         | pass — hands over, and the letter comes back later   |
+| `TAB`       | change contestant, pausing the clock                 |
+| `←` `→`     | move to another letter without ruling this one       |
 | `Z`         | undo — including a hand-over or a clock that ran out |
-| `O`         | reopen this letter, as if it had never been asked  |
-| `1` `2`     | add / take 10s on the left contestant's clock      |
-| `0` `9`     | add / take 10s on the right contestant's clock     |
-| `A`         | show or hide the answer                            |
-| `M`         | mute or unmute the cues                            |
-| `R`         | restart the round — asks first                     |
+| `O`         | reopen this letter, as if it had never been asked    |
+| `1` `2`     | add / take 10s on the left contestant's clock        |
+| `0` `9`     | add / take 10s on the right contestant's clock       |
+| `A`         | show or hide the answer                              |
+| `M`         | mute or unmute the cues                              |
+| `R`         | restart the round — asks first                       |
 
 `Z` covers everything, so a mis-key under time pressure is always
 recoverable — including the clock hitting zero, which is snapshotted like any
@@ -93,7 +152,7 @@ Both clocks can be set by hand, whoever has the table: the two keys at the
 left-hand end of the number row belong to the contestant on the left of the
 stage, the two at the right-hand end to the one on the right, and the outer
 key of each pair adds. Either seat, because the usual reason to reach for
-this is that the studio interrupted the contestant who is *not* playing yet,
+this is that the studio interrupted the contestant who is _not_ playing yet,
 and making the host wait for the table to come round to fix it is no use. A
 clock that had run out brings its contestant back into the round. The step is
 `game.timeStep`, 10 seconds by default — `?game.timeStep=30` for a longer
@@ -181,7 +240,7 @@ Realtime Database, and each contestant opens their own screen:
 
 Their donut large, the opponent's small beside it, both clocks, and the clue
 while the clock runs. The creator prints the link for each contestant — the
-seat is their *name*, so the link is readable, which also means renaming a
+seat is their _name_, so the link is readable, which also means renaming a
 contestant breaks the link you already sent them.
 
 Three things about the design are worth knowing before changing any of it.
@@ -197,8 +256,8 @@ makes that boundary structural instead of a rule someone has to remember.
 
 **The clock is an anchor, not a reading.** A reading is stale the moment it is
 sent, and a screen given one would show a frozen clock between rulings — the
-host only writes when something happens. So the payload carries *when the run
-started*, in server time via `/.info/serverTimeOffset`, and every screen runs
+host only writes when something happens. So the payload carries _when the run
+started_, in server time via `/.info/serverTimeOffset`, and every screen runs
 the same countdown off its own frame loop. A contestant's laptop being two
 minutes out does not make their clock two minutes wrong.
 
@@ -243,7 +302,7 @@ in to, and a round is only reachable by someone holding a link.
 
 Be clear-eyed about what that leaves open. The config is in the public bundle,
 so anyone can write to `donut-rooms/<anything>` — they cannot find or corrupt
-a *specific* round without its `liveKey`, but they can fill the database with
+a _specific_ round without its `liveKey`, but they can fill the database with
 junk. For a scheduled recording that is fine. If the site is public and busy,
 the fix is anonymous auth plus a rule that only a room's creator may write to
 it, and App Check to keep other people's builds out.
@@ -417,7 +476,7 @@ tsc included, so a broken commit fails there) and publishes `dist/` to Pages.
 
 Two bits of setup: enable Pages with **GitHub Actions** as the source in
 Settings → Pages, and — only if you are publishing to a bucket — add
-`VITE_PRESIGN_ENDPOINT` as an Actions repository *variable*. It is a variable
+`VITE_PRESIGN_ENDPOINT` as an Actions repository _variable_. It is a variable
 and not a secret on purpose: Vite inlines it into the bundle, so calling it a
 secret would only hide it from the build log.
 
@@ -427,7 +486,7 @@ Pages serves no history fallback, so `vite.config.ts` copies `index.html` to
 The site is built for the **root**, so the links you hand out are the short
 ones: `example.com/creator`, `example.com/play?seat=Ana`. That is what a
 custom domain, a `<user>.github.io` repo and any ordinary static host serve.
-A GitHub Pages *project* page is the exception — it is served from
+A GitHub Pages _project_ page is the exception — it is served from
 `<user>.github.io/<repo>/` whether you like it or not, and assets that do not
 know that prefix all 404. For that one case set a `BASE_PATH` repository
 variable to `/<repo>/`; the workflow passes it to the build and

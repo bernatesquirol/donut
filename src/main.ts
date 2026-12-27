@@ -7,6 +7,9 @@ import { startRouter, type Route } from "./router";
  *   /creator  authoring (preact), writes documents
  *   /view     a published document (preact chrome around the same pixi scene)
  *   /play     one contestant's screen, following the host's live room
+ *   /admin    a show: prepare it from the script, then run it
+ *   /screen   the big screen behind the stage
+ *   /join     a phone in the audience
  *
  * Each route is a dynamic import, so visiting the game never downloads the
  * creator.
@@ -23,6 +26,18 @@ const routes: Route[] = [
   {
     path: "/play",
     load: () => import("./player/mount"),
+  },
+  {
+    path: "/admin",
+    load: () => import("./admin/mount"),
+  },
+  {
+    path: "/screen",
+    load: () => import("./screen/mount"),
+  },
+  {
+    path: "/join",
+    load: () => import("./join/mount"),
   },
 ];
 

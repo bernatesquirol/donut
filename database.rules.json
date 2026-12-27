@@ -7,6 +7,14 @@
         ".read": true,
         ".write": true
       }
+    },
+    "donut-shows": {
+      ".read": true,
+      ".write": true
+    },
+    "donut-live": {
+      ".read": true,
+      ".write": true
     }
   }
 }

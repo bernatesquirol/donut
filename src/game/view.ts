@@ -65,6 +65,8 @@ export interface QuestionView {
   label: string;
   /** Which seat it belongs to, so a screen can point at that donut. -1: none. */
   seat: number;
+  /** Which of that seat's letters it is. -1: none. */
+  index: number;
   role: QuestionRole;
   /**
    * The question on the table — the one the host is reading out *now*. The
@@ -108,6 +110,7 @@ export function blankQuestion(): QuestionView {
   return {
     label: "",
     seat: -1,
+    index: -1,
     role: "notice",
     active: false,
     prompt: "",
@@ -281,6 +284,7 @@ function questionOf(
     ...blankQuestion(),
     label: seat.player,
     seat: seatIndex,
+    index: entryIndex,
     role,
     active: role === "current",
   };

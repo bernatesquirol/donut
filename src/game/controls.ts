@@ -75,9 +75,11 @@ export const BINDINGS: Binding[] = [
     label: "BACKSPACE",
     description: "wrong — scores, stops the clock, hands over",
     describe: ({ game }) =>
-      game.strikes > 1
-        ? `wrong — scores; ${game.strikes} in one turn hands over`
-        : "wrong — scores, stops the clock, hands over",
+      game.strikes >= 100
+        ? "wrong — scores, and the turn carries on"
+        : game.strikes > 1
+          ? `wrong — scores; ${game.strikes} in one turn hands over`
+          : "wrong — scores, stops the clock, hands over",
     run: ({ match }) => match.markWrong(),
   },
   {
