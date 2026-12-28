@@ -12,7 +12,8 @@ import type { Answer, AskKind, PublicAsk } from "./types";
  *           punctuation are forgiven, and so is one slip of the thumb.
  *   song    Title and artist: generous — no accents, no punctuation, no
  *           leading article, a couple of typos, and for an artist any one of
- *           the people credited ("Shakira i Alejandro Sanz").
+ *           the people credited ("Shakira i Alejandro Sanz"). A song can list
+ *           other titles and artists that are right too.
  *   quote   The option, which is either right or not.
  *
  * Answers are grouped by `answerKey`, and an admin override applies to the
@@ -92,6 +93,11 @@ export function sameArtist(given: string, expected: string): boolean {
     .some((part) => sameTitle(given, part));
 }
 
+/** The main name and the others that count, "A; B". */
+function accepted(main: string, also = ""): string[] {
+  return [main, ...also.split(";")].filter((s) => s.trim());
+}
+
 /** The grouping key for an answer: what an override applies to. */
 export function answerKey(
   kind: AskKind,
@@ -127,10 +133,16 @@ export function autoVerdict(ask: PublicAsk, a: Answer): Verdict {
     case "word":
       return { correct: sameWord(a.text ?? "", e.text), artist: false };
     case "song": {
-      const title = sameTitle(a.text ?? "", e.text);
+      const title = accepted(e.text, e.textAlso).some((t) =>
+        sameTitle(a.text ?? "", t),
+      );
       return {
         correct: title,
-        artist: title && sameArtist(a.artist ?? "", e.artist),
+        artist:
+          title &&
+          accepted(e.artist, e.artistAlso).some((t) =>
+            sameArtist(a.artist ?? "", t),
+          ),
       };
     }
   }

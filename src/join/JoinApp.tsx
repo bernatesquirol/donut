@@ -4,7 +4,7 @@ import { useCountdown } from "../show/countdown";
 import { createDb, paths } from "../show/db";
 import { followStage } from "../show/store";
 import type { Db } from "../show/db";
-import type { Answer, Player, Stage } from "../show/types";
+import type { Answer, Player, Stage, StageAsk } from "../show/types";
 import { CatKeyboard } from "./CatKeyboard";
 
 const PID_KEY = "donut.pid";
@@ -167,6 +167,14 @@ export function JoinApp() {
   );
 }
 
+/** What this phone sent, as it is shown back. */
+function answerText(ask: StageAsk, a: Answer): string {
+  if (ask.kind === "quote") return ask.options[a.option] ?? "—";
+  if (ask.kind === "song")
+    return [a.text, a.artist].filter(Boolean).join(" — ");
+  return a.text.toUpperCase();
+}
+
 function AskForm(props: {
   db: Db;
   stage: Stage;
@@ -200,6 +208,13 @@ function AskForm(props: {
 
   const result = ask.result;
   const mine = props.mine;
+  // In capitals like what was typed, to compare them letter by letter.
+  const shown =
+    ask.kind === "spell" || ask.kind === "word"
+      ? result?.answer.toUpperCase()
+      : result?.answer;
+  // The result gets here a moment before this answer's verdict does.
+  const checking = !!mine && mine.correct === undefined;
 
   return (
     <div class="ph-ask">
@@ -217,14 +232,25 @@ function AskForm(props: {
       )}
 
       {ask.phase === "revealed" && (
-        <div class={`ph-result ${mine?.correct ? "ok" : "ko"}`}>
-          {mine
-            ? mine.correct
-              ? `✓ Encertada! +${mine.points ?? 0}`
-              : "✗ No era aquesta"
-            : "No has respost"}
+        <div
+          class={`ph-result ${!mine || checking ? "" : mine.correct ? "ok" : "ko"}`}
+        >
+          {!mine
+            ? "No has respost"
+            : checking
+              ? "Comprovant…"
+              : mine.correct
+                ? `✓ Encertada! +${mine.points ?? 0}`
+                : "✗ No era aquesta"}
+          {mine && (
+            <>
+              <div class="ph-label">La teva resposta</div>
+              <div class="ph-answer yours">{answerText(ask, mine)}</div>
+            </>
+          )}
+          <div class="ph-label">Resposta correcta</div>
           <div class="ph-answer">
-            {result?.answer}
+            {shown}
             {result?.detail ? ` — ${result.detail}` : ""}
           </div>
         </div>
@@ -235,13 +261,7 @@ function AskForm(props: {
           <div>
             {pending ? "Enviant… (esperant connexió)" : "Resposta enviada ✓"}
           </div>
-          <div class="ph-answer">
-            {ask.kind === "quote"
-              ? ask.options[mine!.option]
-              : ask.kind === "song"
-                ? `${mine!.text} — ${mine!.artist}`
-                : mine!.text.toUpperCase()}
-          </div>
+          <div class="ph-answer">{answerText(ask, mine!)}</div>
           {open ? (
             <button class="ph-link" onClick={() => setEditing(true)}>
               Canviar-la

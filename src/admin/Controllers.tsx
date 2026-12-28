@@ -355,6 +355,14 @@ export function SongControl(props: Common<SongGame, SongProgress>) {
       <div class="ctl-text">
         {item.artist} {item.year && `(${item.year})`}
       </div>
+      {(item.titleAlso?.trim() || item.artistAlso?.trim()) && (
+        <div class="muted">
+          També val:{" "}
+          {[item.titleAlso, item.artistAlso]
+            .filter((s) => s?.trim())
+            .join(" · ")}
+        </div>
+      )}
       <div class="ctl-small">{item.blurb}</div>
 
       <div class="row audio-row">
@@ -448,7 +456,13 @@ export function SongControl(props: Common<SongGame, SongProgress>) {
             heading: `ENDEVINA LA CANÇÓ · CANÇÓ ${p.index + 1}`,
             prompt: "Quina cançó és? Títol i artista.",
             options: [],
-            expected: { text: item.title, artist: item.artist, option: -1 },
+            expected: {
+              text: item.title,
+              textAlso: item.titleAlso,
+              artist: item.artist,
+              artistAlso: item.artistAlso,
+              option: -1,
+            },
             question: item.id,
             wildcard: true,
           })

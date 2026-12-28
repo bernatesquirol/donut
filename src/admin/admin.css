@@ -189,6 +189,17 @@ label.under input[type="checkbox"] {
   height: 13px;
   margin: 0;
 }
+/* Text reads after its name. */
+label.under:has(textarea) {
+  flex-direction: row-reverse;
+  white-space: nowrap;
+}
+label.under textarea.text {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 4px;
+  font-size: 11px;
+}
 /* YouTube asks for 200px at least, and to be seen while it plays. */
 .song-video {
   width: 356px;

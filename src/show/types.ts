@@ -118,6 +118,9 @@ export interface SongItem {
   id: string;
   title: string;
   artist: string;
+  /** Other titles and artists that are right too, separated by ";". */
+  titleAlso?: string;
+  artistAlso?: string;
   year: string;
   /** The anecdote the host reads after the reveal. */
   blurb: string;
@@ -314,6 +317,9 @@ export interface AskExpected {
   text: string;
   /** song only. */
   artist: string;
+  /** song only: what else is right, as in SongItem. */
+  textAlso?: string;
+  artistAlso?: string;
   /** quote only: index of the right option. */
   option: number;
 }

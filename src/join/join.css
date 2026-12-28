@@ -183,6 +183,18 @@
   font-size: 22px;
   font-weight: 800;
 }
+.ph-label {
+  margin-top: 8px;
+  color: #9aa5b5;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ph-result.ko .yours {
+  color: #ff5c8a;
+}
+.ph-result.ok .yours {
+  color: #2fbfa8;
+}
 .ph-link {
   background: none;
   border: none;

@@ -80,6 +80,14 @@ const turnSeconds = (seconds: number, description: string): FieldSchema => ({
 
 const STARTED = "Engega el temps des de Directe quan acabis de llegir.";
 
+const also = (under: string, what: string): FieldSchema => ({
+  type: "string",
+  title: "També val",
+  description: `${what}, separats per ;`,
+  default: "",
+  "x-under": under,
+});
+
 const SEAT: FieldSchema = {
   type: "integer",
   title: "Qui",
@@ -147,7 +155,9 @@ export const SCHEMAS: Record<GameKind, ProvaSchema> = {
           "x-width": "64px",
         },
         title: { type: "string", title: "Títol", default: "" },
+        titleAlso: also("title", "Altres títols que també són bons"),
         artist: { type: "string", title: "Artista", default: "" },
+        artistAlso: also("artist", "Altres artistes que també són bons"),
         year: {
           type: "string",
           title: "Any",
