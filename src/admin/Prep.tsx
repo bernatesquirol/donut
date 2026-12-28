@@ -157,6 +157,26 @@ export function Prep(props: {
           </label>
         </div>
         <div class="row">
+          <label class="check">
+            <input
+              type="checkbox"
+              checked={!!show.settings.swapSides}
+              onChange={(e) =>
+                onChange({
+                  ...show,
+                  settings: {
+                    ...show.settings,
+                    swapSides: e.currentTarget.checked,
+                  },
+                })
+              }
+            />
+            Pantalla gran: intercanvia els costats (
+            {show.players[1] || "el segon concursant"} a l'esquerra i{" "}
+            {show.players[0] || "el primer"} a la dreta)
+          </label>
+        </div>
+        <div class="row">
           <label class="field inline">
             <span>Segons del Donut</span>
             <input

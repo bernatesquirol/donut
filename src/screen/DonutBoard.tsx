@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "preact/hooks";
 import type { AppConfig } from "../config";
-import { createBoard } from "../game/board";
+import { createBoard, type BoardHandle } from "../game/board";
 import { ClientSession } from "../live/session";
 import { createTransport } from "../live/transport";
 
@@ -13,38 +13,50 @@ export function DonutBoard(props: {
   config: AppConfig;
   room: string;
   title: string;
+  swapped: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
+  const board = useRef<BoardHandle | null>(null);
+  const swapped = useRef(props.swapped);
+  swapped.current = props.swapped;
+
+  useEffect(
+    () => board.current?.scene.setSwapped(props.swapped),
+    [props.swapped],
+  );
 
   useEffect(() => {
     if (!props.room) return;
     let disposed = false;
     let cleanup = () => {};
 
-    void createBoard(host.current!, props.config).then(async (board) => {
+    void createBoard(host.current!, props.config).then(async (made) => {
       if (disposed) {
-        board.destroy();
+        made.destroy();
         return;
       }
+      board.current = made;
+      made.scene.setSwapped(swapped.current);
       const session = new ClientSession(
         createTransport(props.config),
         props.room,
       );
-      board.onFrame = () => {
-        if (session.joined) board.scene.setClocks(session.clocks());
+      made.onFrame = () => {
+        if (session.joined) made.scene.setClocks(session.clocks());
       };
       await session.open(() => {
         const view = session.view();
         if (!view) return;
-        board.scene.setTitle(props.title);
-        board.scene.setHint("");
+        made.scene.setTitle(props.title);
+        made.scene.setHint("");
         // Before the state, so the first board drawn is already the right size.
-        board.scene.setSpotlight(view.result ? null : view.turn);
-        board.scene.setState(view);
+        made.scene.setSpotlight(view.result ? null : view.turn);
+        made.scene.setState(view);
       });
       cleanup = () => {
         session.close();
-        board.destroy();
+        board.current = null;
+        made.destroy();
       };
       if (disposed) cleanup();
     });

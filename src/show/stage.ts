@@ -11,6 +11,7 @@ import {
   type StageGame,
 } from "./types";
 import { turnOf } from "./turn";
+import { publicName } from "./words";
 
 /**
  * Points per seat that a game has produced, from what the admin ruled plus
@@ -148,11 +149,12 @@ function stageGame(game: GameItem, control: Control): StageGame {
       heading: `FRASE ${p.index + 1} DE ${game.items.length}`,
       seat: item.seat,
       text: item.quote,
-      options: item.options.map((o) => o.label),
+      options: item.options.map((o) => publicName(o.label)),
       reveal: p.revealed
         ? {
-            answer: right?.label ?? "",
-            detail: right?.note ?? "",
+            answer: publicName(right?.label ?? ""),
+            // The note is for the host to tell, or not: see QuoteControl.
+            detail: "",
             blurb: "",
             result:
               chosen < 0
@@ -186,6 +188,7 @@ export function stageOf(show: Show, control: Control, rev: number): Stage {
     showId: show.id,
     title: show.title,
     scene: control.scene,
+    swapSides: !!show.settings.swapSides,
     players: show.players.map((name, i) => ({
       name,
       total: t[i],

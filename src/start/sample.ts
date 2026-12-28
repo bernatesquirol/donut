@@ -1,10 +1,10 @@
 import { starterDoc } from "../doc/types";
-import { defaultSettings, type Show } from "../show/types";
+import { defaultSettings, type GameKind, type Show } from "../show/types";
 
 export const TRIAL_ID = "trial";
 
 /** For the final count and the winner, which are nothing without points. */
-export const SAMPLE_POINTS: Record<string, [number, number]> = {
+export const SAMPLE_POINTS: Record<GameKind, [number, number]> = {
   spelling: [2, 1],
   song: [3, 4],
   quote: [1, 1],

@@ -12,3 +12,11 @@ export function pointsLabel(n: number): string {
 export function deName(name: string): string {
   return /^h?[aeiouàèéíòóú]/i.test(name) ? `d'${name}` : `de ${name}`;
 }
+
+/**
+ * A quote's option as the public reads it: "Teresa Clarís (ventdelpla)" is
+ * only "Teresa Clarís". Where they come from is for the host to tell.
+ */
+export function publicName(label: string): string {
+  return label.replace(/\s*\([^()]*\)\s*$/, "").trim() || label;
+}

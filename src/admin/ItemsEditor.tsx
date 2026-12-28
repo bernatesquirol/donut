@@ -327,7 +327,7 @@ function Input(props: CellProps & { onChange: (patch: Patch) => void }) {
               />
               <Text
                 class="muted"
-                placeholder="nota que surt en revelar"
+                placeholder="nota per al presentador"
                 value={o.note}
                 onInput={(note) => change(i, { note })}
               />

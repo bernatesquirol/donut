@@ -8,18 +8,10 @@
   grid-template-columns: minmax(0, 1fr) 19vw;
   grid-template-rows: minmax(0, 1fr) auto;
   grid-template-areas: "main side" "foot side";
-  background: radial-gradient(
-    ellipse at 30% 20%,
-    var(--bg-glow) 0%,
-    var(--bg) 70%
-  );
+  background: var(--bg);
   color: var(--text);
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    sans-serif;
+  font-family: var(--sans);
+  font-weight: 500;
   overflow-wrap: break-word;
 }
 
@@ -62,10 +54,43 @@
   justify-content: center;
 }
 
+.bs-backdrop {
+  position: absolute;
+  z-index: 0;
+  left: 50%;
+  top: 50%;
+  width: 125vmin;
+  height: 125vmin;
+  margin: -62.5vmin;
+  fill: var(--backdrop);
+  animation: turn 180s linear infinite;
+}
+.bs-lobby .bs-backdrop {
+  left: 26vw;
+}
+/* Red on lilac is the poster's, but not for letters this small. */
+.bs-backdrop ~ * .bs-kicker {
+  color: var(--text);
+}
+.bs-backdrop ~ * {
+  position: relative;
+  z-index: 1;
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bs-backdrop {
+    animation: none;
+  }
+}
 .bs-main {
   grid-area: main;
   position: relative;
   min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }
@@ -91,9 +116,9 @@
 
 .bs-logo {
   font-size: calc(9vmin * var(--fit, 1));
-  font-weight: 900;
-  letter-spacing: 0.4vmin;
-  color: var(--accent);
+  font-family: var(--slab);
+  font-weight: 400;
+  color: var(--text);
 }
 .bs-sub {
   font-size: 2.6vmin;
@@ -101,14 +126,16 @@
   margin-top: 2vh;
 }
 .bs-kicker {
-  font-size: 2.2vmin;
-  letter-spacing: 0.5vmin;
+  font-size: 2.6vmin;
+  letter-spacing: 0.1em;
+  font-stretch: 125%;
   font-weight: 800;
-  color: var(--gold);
+  color: var(--red);
 }
 .bs-huge {
   font-size: calc(10vmin * var(--fit, 1));
-  font-weight: 900;
+  font-family: var(--slab);
+  font-weight: 400;
   line-height: 1.05;
   text-align: center;
 }
@@ -133,13 +160,14 @@
 }
 .bs-url {
   text-align: center;
-  font-size: 1.6vmin;
+  font-size: 1.9vmin;
+  font-weight: 600;
   color: var(--soft);
   word-break: break-all;
 }
 .bs-count {
   text-align: center;
-  font-size: 2.2vmin;
+  font-size: 2.6vmin;
   font-weight: 800;
   color: var(--accent);
 }
@@ -148,7 +176,8 @@
   padding: 0;
   list-style: none;
   counter-reset: pos;
-  font-size: 2vmin;
+  font-size: 2.7vmin;
+  font-weight: 700;
 }
 .bs-board li {
   display: flex;
@@ -160,7 +189,7 @@
 .bs-board li::before {
   content: counter(pos);
   color: var(--dim);
-  width: 2.2vmin;
+  width: 3vmin;
 }
 .bs-board li span {
   flex: 1;
@@ -192,7 +221,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 2vmin;
+  font-size: 2.4vmin;
   color: var(--accent);
   animation: arrive 7s ease forwards;
 }
@@ -218,22 +247,22 @@
   align-items: center;
   gap: 1.5vw;
   padding: 1.4vh 1.6vw;
-  border-radius: 1.4vmin;
   background: var(--panel);
-  border: 0.3vmin solid var(--line);
-  transition:
-    border-color 0.2s,
-    box-shadow 0.2s;
+  clip-path: polygon(0 7%, 38% 0, 100% 5%, 99.2% 94%, 55% 100%, 0.7% 95%);
+}
+.bs-player:nth-child(even) {
+  clip-path: polygon(0.8% 0, 52% 6%, 99.5% 1%, 100% 95%, 68% 100%, 0 94%);
 }
 .bs-player.on {
-  border-color: var(--accent);
-  box-shadow: 0 0 3vmin rgba(47, 191, 168, 0.35);
+  background: var(--text);
+  color: var(--bg);
 }
 .bs-pname {
   flex: 1;
   min-width: 0;
   font-size: 3.4vmin;
-  font-weight: 800;
+  font-family: var(--slab);
+  font-weight: 400;
 }
 .bs-name {
   overflow: hidden;
@@ -248,16 +277,24 @@
 .bs-wild i {
   width: 4vmin;
   height: 0.8vmin;
-  border-radius: 0.4vmin;
   background: var(--spare);
 }
+/* Spent: red, and only a trace of the dash that was there. */
 .bs-wild i.spent {
+  height: 0.3vmin;
+  margin-top: 0.25vmin;
   background: var(--spent);
+}
+.bs-player.on .bs-wild i:not(.spent) {
+  background: var(--lilac);
+}
+.bs-player.on .bs-wild i.spent {
+  background: #e2323f;
 }
 .bs-ptotal {
   font-size: 5vmin;
-  font-weight: 900;
-  color: var(--accent);
+  font-family: var(--slab);
+  font-weight: 400;
   min-width: 6vmin;
   text-align: right;
 }
@@ -265,6 +302,7 @@
 /* --- lobby ----------------------------------------------------------------- */
 
 .bs-lobby {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: grid;
@@ -286,15 +324,17 @@
 }
 .bs-vs {
   font-size: 5vmin;
-  font-weight: 800;
+  font-family: var(--slab);
+  font-weight: 400;
   display: flex;
   gap: 2vw;
   align-items: baseline;
   flex-wrap: wrap;
 }
 .bs-vs i {
-  color: var(--gold);
+  color: var(--text);
   font-size: 3vmin;
+  font-style: normal;
 }
 .bs-cloud {
   display: flex;
@@ -311,14 +351,14 @@
   white-space: nowrap;
   font-size: 2.6vmin;
   padding: 0.6vh 1.2vw;
-  border-radius: 999px;
-  background: var(--panel-2);
-  border: 1px solid var(--line);
+  font-weight: 700;
+  background: var(--bg);
+  border: 0.25vmin solid var(--text);
   animation: pop 0.5s ease;
 }
 .bs-cloud span.new {
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--text);
+  color: var(--bg);
 }
 @keyframes pop {
   0% {
@@ -380,16 +420,16 @@
 .bs-title {
   min-width: 0;
   font-size: 4vmin;
-  font-weight: 900;
+  font-family: var(--slab);
+  font-weight: 400;
   color: var(--accent);
   text-transform: uppercase;
-  letter-spacing: 0.3vmin;
 }
 .bs-heading {
   min-width: 0;
   font-size: 2.4vmin;
   font-weight: 800;
-  letter-spacing: 0.3vmin;
+  font-stretch: 115%;
   color: var(--soft);
 }
 .bs-card {
@@ -404,14 +444,15 @@
 }
 .bs-who {
   font-size: 3vmin;
-  font-weight: 800;
+  font-family: var(--slab);
+  font-weight: 400;
   color: var(--gold);
   text-transform: uppercase;
-  letter-spacing: 0.4vmin;
 }
 .bs-def {
   font-size: 4.6vmin;
   line-height: 1.3;
+  font-weight: 600;
   max-width: 62vw;
 }
 .bs-def.small {
@@ -420,8 +461,8 @@
 }
 .bs-word {
   font-size: calc(11vmin * var(--fit, 1));
-  font-weight: 900;
-  letter-spacing: 0.05em;
+  font-family: var(--slab);
+  font-weight: 400;
   animation: pop 0.5s ease;
 }
 .bs-word.correct {
@@ -452,7 +493,8 @@
 }
 .bs-buzz {
   font-size: calc(8vmin * var(--fit, 1));
-  font-weight: 900;
+  font-family: var(--slab);
+  font-weight: 400;
   color: var(--gold);
   animation: pop 0.4s ease;
 }
@@ -465,7 +507,6 @@
 .bs-eq span {
   width: 2.2vw;
   height: 8%;
-  border-radius: 0.6vmin;
   background: var(--accent);
   opacity: 0.35;
 }
@@ -483,7 +524,7 @@
 }
 .bs-quote {
   font-size: 5vmin;
-  font-style: italic;
+  font-weight: 600;
   line-height: 1.3;
   max-width: 64vw;
 }
@@ -500,21 +541,34 @@
   font-size: 3.8vmin;
   font-weight: 700;
   padding: 2vh 3vw;
-  border-radius: 1.6vmin;
-  border: 0.4vmin solid var(--control-line);
-  background: var(--panel);
-  transition: all 0.3s;
+  background: var(--text);
+  color: var(--bg);
+  clip-path: polygon(0 7%, 38% 0, 100% 5%, 99.2% 94%, 55% 100%, 0.7% 95%);
 }
 .bs-option b {
-  color: var(--gold);
+  font-family: var(--slab);
+  font-weight: 400;
   margin-right: 1vw;
 }
-.bs-option.chosen {
-  border-color: var(--danger);
+.bs-option:nth-child(even) {
+  clip-path: polygon(0.8% 0, 52% 6%, 99.5% 1%, 100% 95%, 68% 100%, 0 94%);
 }
-.bs-option.right {
-  border-color: var(--accent);
-  background: var(--accent-bg);
+/* The answer is out: the right one keeps its paper and gets bolder, the
+   others are only words. */
+.bs-options.shown .bs-option {
+  background: none;
+  color: var(--text);
+  font-weight: 500;
+}
+.bs-options.shown .bs-option.chosen {
+  text-decoration: line-through 0.5vmin var(--red);
+}
+.bs-options.shown .bs-option.right {
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 900;
+  font-size: 4.4vmin;
+  text-decoration: none;
 }
 .bs-marks {
   display: flex;
@@ -528,32 +582,37 @@
   min-width: 0;
   gap: 0.6vw;
   align-items: center;
-  font-size: 2.2vmin;
+  font-size: 2.6vmin;
+  font-weight: 700;
 }
 .bs-markrow span {
   margin-right: 0.8vw;
   color: var(--soft);
 }
-.bs-markrow i {
-  font-style: normal;
-  width: 3.4vmin;
-  height: 3.4vmin;
-  border-radius: 50%;
-  border: 0.3vmin solid var(--control-line);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 2vmin;
+/* Scraps of the donut's paper; a resolved one changes paper. */
+.bs-paper {
+  flex: none;
+  width: 5vmin;
+  height: 5vmin;
+  overflow: visible;
+  fill: var(--lilac);
 }
-.bs-markrow i.correct {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
+.bs-paper text {
+  font-family: var(--slab);
+  font-size: 1px;
+  fill: #121017;
 }
-.bs-markrow i.wrong {
-  background: var(--danger);
-  border-color: var(--danger);
-  color: var(--on-danger);
+.bs-paper.correct {
+  fill: var(--text);
+}
+.bs-paper.wrong {
+  fill: #c20f1e;
+}
+.bs-paper .cut {
+  fill: var(--bg);
+}
+.bs-paper.wrong .cut {
+  fill: #fdfcff;
 }
 
 /* --- the public's turn ------------------------------------------------------ */
@@ -565,11 +624,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(
-    ellipse at 50% 30%,
-    var(--bg-glow) 0%,
-    var(--bg) 75%
-  );
+  background: var(--bg);
   animation: fade 0.3s ease;
 }
 @keyframes fade {
@@ -589,13 +644,15 @@
 .bs-ask-prompt {
   font-size: 4.4vmin;
   line-height: 1.3;
+  font-weight: 600;
 }
 .bs-turn {
   white-space: nowrap;
   margin-left: auto;
   font-size: 9vmin;
   line-height: 1;
-  font-weight: 800;
+  font-family: var(--slab);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--gold);
 }
@@ -603,12 +660,13 @@
   color: var(--danger);
 }
 .bs-turn.paused {
-  opacity: 0.45;
+  color: var(--dim);
 }
 .bs-clock {
   font-size: 14vmin;
   line-height: 1;
-  font-weight: 800;
+  font-family: var(--slab);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--gold);
 }
@@ -641,7 +699,7 @@
 .bs-bar {
   position: relative;
   min-height: 8vh;
-  border-radius: 1.2vmin;
+  clip-path: polygon(0 7%, 38% 0, 100% 5%, 99.2% 94%, 55% 100%, 0.7% 95%);
   background: var(--panel-2);
   overflow: hidden;
   display: flex;
@@ -656,12 +714,19 @@
 .bs-bar.right .fill {
   background: var(--bar-right);
 }
+.bs-bar.right .label::before {
+  content: "✓ ";
+}
+.bs-bar.right :is(.label, .pct) {
+  font-weight: 900;
+  font-size: 4vmin;
+}
 .bs-bar .label,
 .bs-bar .pct {
   position: relative;
   z-index: 1;
   font-size: 3.4vmin;
-  font-weight: 800;
+  font-weight: 600;
   padding: 0 2vw;
 }
 .bs-bar .pct {
@@ -693,13 +758,14 @@
   max-width: 100%;
   box-sizing: border-box;
   padding: 0.8vh 1.4vw;
-  border-radius: 3vmin;
-  border: 1px solid var(--danger);
-  color: var(--danger-soft);
+  border: 0.2vmin solid var(--control-line);
+  font-weight: 500;
 }
 .bs-top li.right {
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+  font-weight: 900;
 }
 
 /* Before the reveal: bigger, and no colour that gives anything away. */
@@ -707,7 +773,7 @@
   font-size: 3.6vmin;
 }
 .bs-top.votes li {
-  border-color: var(--faint);
+  border-color: var(--control-line);
   color: var(--text);
 }
 .bs-top.votes b {
@@ -726,6 +792,8 @@
 }
 .bs-table th {
   font-size: 3.4vmin;
+  font-family: var(--slab);
+  font-weight: 400;
   padding: 1.5vh 2vw;
   color: var(--gold);
 }
@@ -740,7 +808,8 @@
 }
 .bs-table tr.total td {
   font-size: 5vmin;
-  font-weight: 900;
+  font-family: var(--slab);
+  font-weight: 400;
   color: var(--accent);
   border-top: 0.4vmin solid var(--accent);
 }
@@ -751,7 +820,6 @@
   font-size: calc(16vmin * var(--fit, 1));
   color: var(--gold);
   animation: pop 0.8s ease;
-  text-shadow: 0 0 4vmin rgba(232, 197, 71, 0.5);
 }
 .bs-tied {
   display: flex;
@@ -760,7 +828,8 @@
   gap: 2vmin 6vmin;
   max-width: 88vw;
   font-size: 11vmin;
-  font-weight: 900;
+  font-family: var(--slab);
+  font-weight: 400;
   line-height: 1.1;
   color: var(--gold);
   animation: pop 0.8s ease;

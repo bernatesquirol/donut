@@ -39,8 +39,10 @@ Each is a dynamic import, so opening the game never downloads the creator.
 **Trying things out.** `/` has the big screen, a phone and the controls side
 by side with sample questions, one button per game. No session is needed: the
 trial lives in this browser only (`?live.trial=on`), apart from the real
-sessions and from Firebase. For the same reason the QR code on it is the real
-one: a phone that scans it joins the open session, not the trial.
+sessions and from Firebase. _Sessió_ swaps the sample questions for a session
+prepared in the admin: a copy of it as it is at that moment, sounds included, so
+nothing done there changes the real one. For the same reason the QR code on it
+is the real one: a phone that scans it joins the open session, not the trial.
 
 The console resolves its round in that order of preference:
 

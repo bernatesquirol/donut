@@ -64,6 +64,25 @@ export function deleteClip(showId: string, songId: string): Promise<undefined> {
   );
 }
 
+const clipsOf = (showId: string) =>
+  IDBKeyRange.bound(`${showId}/`, `${showId}/\uffff`);
+
+/** Give a copy of a show the same clips, instead of any it had. */
+export async function copyClips(from: string, to: string): Promise<void> {
+  const keys = await tx("readonly", (s) => s.getAllKeys(clipsOf(from)));
+  const clips = await tx("readonly", (s) => s.getAll(clipsOf(from)));
+  await deleteClips(to);
+  for (const [i, key] of keys.entries()) {
+    const songId = String(key).slice(from.length + 1);
+    await tx("readwrite", (s) => s.put(clips[i], clipKey(to, songId)));
+  }
+}
+
+/** Every clip of a show. */
+export function deleteClips(showId: string): Promise<undefined> {
+  return tx("readwrite", (s) => s.delete(clipsOf(showId)));
+}
+
 /** Which songs of a show have a clip loaded on this machine, by song id. */
 export async function hasClips(
   showId: string,

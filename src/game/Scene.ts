@@ -8,6 +8,7 @@ import {
 import type { AppConfig } from "../config";
 import { deName } from "../show/words";
 import { fonts, metrics, theme } from "../theme";
+import { sameName } from "./cut";
 import { QuestionPanel } from "./QuestionPanel";
 import { Rosco, shrink } from "./Rosco";
 import type { MatchView, QuestionRole, QuestionView } from "./view";
@@ -115,6 +116,7 @@ interface Placement {
  *   setFocus(seat)   whose donut is the big one; null means "both equal"
  *   setSpotlight(s)  the same, but it moves with the turn: animated, and the
  *                    donuts stay on their own side of the stage
+ *   setSwapped(on)   the seats from right to left
  *   resize(w, h)     the host owns the size; the scene never reads the window
  *   update(deltaMS)  one tick
  *   onTap            a letter was clicked
@@ -134,9 +136,11 @@ export class Scene extends Container {
   private clocks: number[] = [];
   private focus: number | null = null;
   private spotlight: number | null = null;
+  private swapped = false;
   /** Per seat, the size it is drawn at now: 1 for the big one. */
   private weights: number[] = [];
-  /** Sizes trading places, while they do. */ private trade: {
+  /** Sizes trading places, while they do. */
+  private trade: {
     from: number[];
     ms: number;
     drawn?: number;
@@ -222,6 +226,12 @@ export class Scene extends Container {
     this.layout();
   }
 
+  setSwapped(swapped: boolean): void {
+    if (swapped === this.swapped) return;
+    this.swapped = swapped;
+    this.layout();
+  }
+
   /**
    * Ring one letter as "the one being edited". Independent of the letter on
    * the table, which the rules own: the creator is looking at a document, not
@@ -252,6 +262,7 @@ export class Scene extends Container {
       this.trade.ms += deltaMS;
       this.easeWeights();
       this.placeRings();
+      this.fadePanels();
     }
     for (const rosco of this.roscos) rosco.update(deltaMS);
   }
@@ -287,7 +298,10 @@ export class Scene extends Container {
     view.seats.forEach((seat, i) => {
       const rosco = this.roscos[i];
       if (!rosco) return;
-      rosco.setSeat(seat, warnMs);
+      const twin = view.seats
+        .slice(0, i)
+        .some((other) => sameName(other.player, seat.player));
+      rosco.setSeat(seat, warnMs, twin ? `${seat.player} ${i}` : seat.player);
       rosco.setClock(this.clocks[i] ?? seat.remainingMs);
       // Once the round is over neither donut is "live": nothing is on the
       // table, so nothing should be pulsing for attention.
@@ -314,15 +328,17 @@ export class Scene extends Container {
     this.topRight.text = this.hint;
     // Whose turn it is has to be readable at any width; the title and the
     // help hint are the two that give way when the bar gets crowded.
-    this.topLeft.visible = this.w >= 860;
-    this.topRight.visible = this.w >= 620;
+    const poster = this.posterFits(topH);
+    this.topLeft.visible = this.w >= 860 && !poster;
+    this.topRight.visible = this.w >= 620 && !poster;
 
-    const columned = this.columnsFit(this.questions);
-    const placements = columned
-      ? this.placeColumns(this.questions, topH, pad)
-      : this.placeRow(this.shownQuestions(), topH, pad);
+    const placements = poster
+      ? this.placePoster(topH, pad)
+      : this.columnsFit(this.questions)
+        ? this.placeColumns(this.questions, topH, pad)
+        : this.placeRow(this.shownQuestions(), topH, pad);
 
-    this.drawPanels(placements);
+    this.drawPanels(placements, poster);
     this.writeStatus();
   }
 
@@ -333,7 +349,7 @@ export class Scene extends Container {
     const sides = this.topLeft.visible || this.topRight.visible;
     shrink(
       this.topMid,
-      clamp(this.h * 0.026, 12, 20),
+      sides ? clamp(this.h * 0.026, 12, 20) : clamp(this.h * 0.04, 12, 40),
       sides ? this.w * 0.46 : this.w - pad * 2,
     );
     const side = this.w * 0.27 - pad * 2;
@@ -356,6 +372,56 @@ export class Scene extends Container {
           ? theme.textBright
           : theme.warn;
     this.fitBar();
+  }
+
+  // --- the big screen's layout ------------------------------------------
+
+  /** One donut in the spotlight, one question, and a stage lying down. */
+  private posterFits(topH: number): boolean {
+    return (
+      this.spotlight !== null &&
+      this.focus === null &&
+      this.roscos.length === 2 &&
+      this.questions.length === 1 &&
+      this.questions[0].seat >= 0 &&
+      this.w >= (this.h - topH) * 1.45
+    );
+  }
+
+  /**
+   * The player's donut as big as the stage is tall, on their own side. The
+   * other one is small, in the corner of theirs, and the room left under it
+   * is the question's: big, and next to the letter it is about.
+   */
+  private placePoster(topH: number, pad: number): Placement[] {
+    const order = this.columnOrder();
+    const big =
+      Math.min(this.h - topH - pad, this.w * 0.56) *
+      clamp(this.config.game.roscoSize + 0.06, 0.3, 1);
+    const small = big * UNFOCUSED;
+    const column = this.w - big - pad * 3;
+
+    this.placeRings = () => {
+      order.forEach((seat, place) => {
+        const t = (this.weights[seat] - UNFOCUSED) / (1 - UNFOCUSED);
+        const between = (a: number, b: number) => a + (b - a) * t;
+        const x = between(column / 2 + pad, big / 2 + pad);
+        const y = between(topH + small / 2, topH + (this.h - topH - pad) / 2);
+        this.placeRing(seat, place ? this.w - x : x, y, big);
+      });
+    };
+    this.placeRings();
+
+    const y = topH + small + pad;
+    return [
+      {
+        question: this.questions[0],
+        x: order[0] === this.spotlight ? big + pad * 2 : pad,
+        y,
+        w: column,
+        h: this.h - y - pad,
+      },
+    ];
   }
 
   // --- the column layout ------------------------------------------------
@@ -585,6 +651,17 @@ export class Scene extends Container {
   }
 
   /**
+   * On the big screen a question's place is under the donut that is leaving,
+   * so it shows up once there is nothing on top of it.
+   */
+  private fadePanels(): void {
+    const t = this.trade ? this.trade.ms / SPOTLIGHT_MS : 1;
+    for (const panel of this.panels) {
+      if (panel.isPoster) panel.alpha = clamp(t * 3 - 2, 0, 1);
+    }
+  }
+
+  /**
    * One ring at its weight's share of `unit`. In a trade it is drawn once at
    * full size and scaled: setting every letter again at a new font size, on
    * both donuts, is too much work for one frame.
@@ -608,6 +685,7 @@ export class Scene extends Container {
    */
   private columnOrder(): number[] {
     const order = this.roscos.map((_, i) => i);
+    if (this.swapped) order.reverse();
     if (this.focus !== null) {
       order.sort((a, b) => Number(a !== this.focus) - Number(b !== this.focus));
     }
@@ -631,7 +709,7 @@ export class Scene extends Container {
   }
 
   /** Reconcile the panel objects and hand each one its box. */
-  private drawPanels(placements: Placement[]): void {
+  private drawPanels(placements: Placement[], poster: boolean): void {
     while (this.panels.length > placements.length) {
       this.panels.pop()?.destroy({ children: true });
     }
@@ -653,10 +731,12 @@ export class Scene extends Container {
     const single = placements.length === 1;
     placements.forEach(({ question, x, y, w, h }, i) => {
       const panel = this.panels[i];
+      panel.setPoster(poster);
       panel.set(question, this.headingOf(question, single));
       panel.position.set(x, y);
       panel.layout(w, h);
     });
+    this.fadePanels();
   }
 
   /**

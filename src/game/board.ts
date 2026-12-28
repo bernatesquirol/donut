@@ -1,6 +1,6 @@
 import { Application } from "pixi.js";
 import type { AppConfig } from "../config";
-import { theme } from "../theme";
+import { loadFonts, theme } from "../theme";
 import { followTheme } from "./repaint";
 import { Scene } from "./Scene";
 
@@ -25,6 +25,7 @@ export async function createBoard(
   host: HTMLElement,
   config: AppConfig,
 ): Promise<BoardHandle> {
+  await loadFonts();
   const app = new Application();
   await app.init({
     background: theme.bg,

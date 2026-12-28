@@ -6,7 +6,7 @@
   flex-direction: column;
   color: var(--text);
   background: var(--bg);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--sans);
   -webkit-user-select: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -29,8 +29,8 @@
 .ph-logo {
   font-size: min(40px, 10vw);
   line-height: 1.1;
-  font-weight: 900;
-  letter-spacing: 2px;
+  font-family: var(--slab);
+  font-weight: 400;
   color: var(--accent);
 }
 .ph-logo.small {
@@ -44,7 +44,6 @@
   font: inherit;
   font-size: 20px;
   padding: 14px;
-  border-radius: 12px;
   border: 1px solid var(--control-line);
   background: var(--control);
   color: var(--text);
@@ -54,9 +53,10 @@
 .ph-go {
   font: inherit;
   font-size: 18px;
-  font-weight: 800;
+  font-family: var(--slab);
+  font-weight: 400;
   padding: 14px 28px;
-  border-radius: 12px;
+  clip-path: polygon(0 7%, 38% 0, 100% 5%, 99.2% 94%, 55% 100%, 0.7% 95%);
   border: none;
   background: var(--accent);
   color: var(--on-accent);
@@ -105,7 +105,8 @@
 .ph-clock {
   font-size: 34px;
   line-height: 1;
-  font-weight: 800;
+  font-family: var(--slab);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--gold);
 }
@@ -113,10 +114,10 @@
   color: var(--danger);
 }
 .ph-kicker {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
-  letter-spacing: 1.5px;
-  color: var(--gold);
+  font-stretch: 115%;
+  color: var(--red);
 }
 .ph-heading {
   font-size: 14px;
@@ -127,6 +128,7 @@
 .ph-prompt {
   font-size: 18px;
   line-height: 1.35;
+  font-weight: 600;
 }
 .ph-options {
   display: flex;
@@ -140,17 +142,19 @@
   font-weight: 700;
   text-align: left;
   padding: 22px 18px;
-  border-radius: 14px;
-  border: 2px solid var(--control-line);
-  background: var(--panel);
-  color: var(--text);
+  border: none;
+  background: var(--text);
+  color: var(--bg);
+  clip-path: polygon(0 7%, 38% 0, 100% 5%, 99.2% 94%, 55% 100%, 0.7% 95%);
 }
 .ph-option b {
-  color: var(--gold);
+  font-family: var(--slab);
+  font-weight: 400;
   margin-right: 10px;
 }
 .ph-option:active {
-  border-color: var(--accent);
+  background: var(--lilac);
+  color: var(--on-lilac);
 }
 .ph-song {
   display: flex;
@@ -171,7 +175,6 @@
 .ph-result {
   margin-top: 10px;
   padding: 18px;
-  border-radius: 14px;
   background: var(--panel);
   border: 1px solid var(--line);
   text-align: center;
@@ -192,7 +195,7 @@
 .ph-answer {
   color: var(--text);
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 900;
 }
 .ph-label {
   margin-top: 8px;
@@ -231,7 +234,6 @@
 .kb-display {
   min-height: 52px;
   padding: 10px 12px;
-  border-radius: 12px;
   background: var(--control);
   border: 1px solid var(--accent);
   font-size: 26px;
@@ -260,7 +262,6 @@
   font: inherit;
   font-size: 18px;
   font-weight: 600;
-  border-radius: 8px;
   border: none;
   background: var(--key);
   color: var(--text);

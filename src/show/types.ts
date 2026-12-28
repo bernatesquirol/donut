@@ -31,6 +31,11 @@ export interface ShowSettings {
   donutWrongHandsOver: boolean;
   /** Seconds on each donut clock. */
   donutSeconds: number;
+  /**
+   * On the big screen, the first contestant on the right. Only where they are
+   * drawn: seats, scores and the admin stay as they are.
+   */
+  swapSides?: boolean;
   /** Points a member of the public gets for each correct answer. */
   publicPoints: number;
   /** The session's own sounds; the built-in ones where there is none. */
@@ -152,7 +157,7 @@ export interface QuoteItem {
 export interface QuoteOption {
   /** What is shown: "Mercè Rodoreda". */
   label: string;
-  /** Shown only at the reveal: "La mort i la primavera". */
+  /** For the host only, never on the screen: "La mort i la primavera". */
   note: string;
 }
 
@@ -340,6 +345,8 @@ export interface Stage {
   title: string;
   scene: SceneKind;
   players: StagePlayer[];
+  /** Draw the second contestant first. */
+  swapSides?: boolean;
   /** The game on stage, or null. */
   game: StageGame | null;
   breakLabel: string;
@@ -384,7 +391,7 @@ export interface StageGame {
 export interface StageReveal {
   /** The word, the song title, or the right name. */
   answer: string;
-  /** Artist and year, or the quote's note. */
+  /** A song's artist and year. */
   detail: string;
   /** The song's anecdote. */
   blurb: string;

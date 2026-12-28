@@ -19,6 +19,7 @@ import type {
   SpellingGame,
   SpellingProgress,
 } from "../show/types";
+import { publicName } from "../show/words";
 
 export interface AskSpec {
   kind: AskKind;
@@ -555,6 +556,11 @@ export function QuoteControl(props: Common<QuoteGame, QuoteProgress>) {
           </button>
         ))}
       </div>
+      {item.options[item.correct]?.note && (
+        <div class="ctl-small">
+          Només per a tu: {item.options[item.correct].note}
+        </div>
+      )}
       <div class="ctl-state">
         {chosen < 0
           ? "Encara no ha triat"
@@ -580,9 +586,9 @@ export function QuoteControl(props: Common<QuoteGame, QuoteProgress>) {
             seat,
             heading: `QUI HO HA DIT? · FRASE ${p.index + 1}`,
             prompt: item.quote,
-            options: item.options.map((o) => o.label),
+            options: item.options.map((o) => publicName(o.label)),
             expected: {
-              text: item.options[item.correct]?.label ?? "",
+              text: publicName(item.options[item.correct]?.label ?? ""),
               artist: "",
               option: item.correct,
             },

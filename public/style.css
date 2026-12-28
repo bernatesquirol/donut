@@ -1,3 +1,31 @@
+/* The poster's lettering. The canvas uses it too: see src/theme.ts. */
+@font-face {
+    font-family: "Holtwood One SC";
+    src: url("fonts/holtwood.woff2") format("woff2");
+    font-display: swap;
+}
+@font-face {
+    font-family: "Holtwood One SC";
+    src: url("fonts/holtwood-ext.woff2") format("woff2");
+    font-display: swap;
+    unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+1E00-1EFF;
+}
+@font-face {
+    font-family: "Archivo";
+    src: url("fonts/archivo.woff2") format("woff2");
+    font-weight: 400 900;
+    font-stretch: 62% 125%;
+    font-display: swap;
+}
+@font-face {
+    font-family: "Archivo";
+    src: url("fonts/archivo-ext.woff2") format("woff2");
+    font-weight: 400 900;
+    font-stretch: 62% 125%;
+    font-display: swap;
+    unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+1E00-1EFF;
+}
+
 /* Every colour of the DOM screens. The donut's own are in src/theme.ts. */
 :root {
     color-scheme: dark;
@@ -72,6 +100,76 @@
     --key: #ffffff;
     --key-accent: #cdeee7;
     --bar-right: #7fdccb;
+}
+
+/* The poster: paper, ink, lilac and red, for everything the public sees. No
+   greys to read: a tired projector cannot tell them apart. What the admin
+   sees keeps the colours above. */
+:root:is([data-site="screen"], [data-site="join"]) {
+    --sans: Archivo, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --slab: "Holtwood One SC", "Alfa Slab One", Rockwell, Georgia, serif;
+    --lilac: #a9abc8;
+    --on-lilac: #131118;
+    --red: #ff8d92;
+    --backdrop: #34334f;
+    --bg: #131118;
+    --bg-glow: #131118;
+    --side: #1d1a25;
+    --panel: #272331;
+    --panel-2: #272331;
+    --control: #1d1a25;
+    --line: #3a3648;
+    --line-soft: #3a3648;
+    --control-line: #8a86a3;
+    --faint: #4b465e;
+    --spare: #6d6984;
+    --text: #f7f6fa;
+    --text-2: #f7f6fa;
+    --soft: #dcdae6;
+    --dim: #c9c6d6;
+    --accent: #f7f6fa;
+    --on-accent: #131118;
+    --accent-bg: #34334f;
+    --gold: #f7f6fa;
+    --on-gold: #131118;
+    --danger: #ff8d92;
+    --on-danger: #131118;
+    --danger-soft: #ffb9bc;
+    --spent: #ff8d92;
+    --key: #34303f;
+    --key-accent: #4a4a6b;
+    --bar-right: #5a5c86;
+}
+:root[data-theme="light"]:is([data-site="screen"], [data-site="join"]) {
+    --red: #c20f1e;
+    --backdrop: #a9abc8;
+    --bg: #f7f6fa;
+    --bg-glow: #f7f6fa;
+    --side: #ffffff;
+    --panel: #e6e5ef;
+    --panel-2: #e6e5ef;
+    --control: #ffffff;
+    --line: #cfcddc;
+    --line-soft: #cfcddc;
+    --control-line: #6d6984;
+    --faint: #cbc9da;
+    --spare: #8f90ad;
+    --text: #131118;
+    --text-2: #131118;
+    --soft: #2f2b3a;
+    --dim: #423e50;
+    --accent: #131118;
+    --on-accent: #f7f6fa;
+    --accent-bg: #d5d6e6;
+    --gold: #131118;
+    --on-gold: #f7f6fa;
+    --danger: #c20f1e;
+    --on-danger: #ffffff;
+    --danger-soft: #9e0b18;
+    --spent: #c20f1e;
+    --key: #ffffff;
+    --key-accent: #d5d6e6;
+    --bar-right: #a9abc8;
 }
 
 html, body {

@@ -7,11 +7,20 @@ import {
   TextStyle,
 } from "pixi.js";
 import { fonts, theme, type Palette } from "../theme";
+import {
+  donutShape,
+  lastPart,
+  OUTER_MIN,
+  snippet,
+  type DonutShape,
+  type Point,
+} from "./cut";
 import type { Ruling } from "./match";
 import type { LetterView, SeatView } from "./view";
 
 /**
  * One contestant's donut: their alphabet in a ring, their clock in the hole.
+ * Cut out of paper by hand, or so it looks, and nobody else's is the same.
  *
  * Everything a host has to read at a glance lives here — whose turn it is,
  * which letter is on the table, how each letter was ruled, and how much clock
@@ -28,6 +37,7 @@ import type { LetterView, SeatView } from "./view";
  * while nothing else does.
  */
 export class Rosco extends Container {
+  private paper = new Graphics();
   private timeRing = new Graphics();
   private discs = new Container();
   private letters: LetterDisc[] = [];
@@ -35,6 +45,10 @@ export class Rosco extends Container {
   private nameText: Text;
   private clockText: Text;
   private scoreText: Text;
+
+  /** What the shape is made from, and the shape. */
+  private cutFor = "";
+  private shape: DonutShape = donutShape("");
 
   private seat: SeatView | null = null;
   private remainingMs = 0;
@@ -54,20 +68,28 @@ export class Rosco extends Container {
   constructor() {
     super();
 
-    this.nameText = label(13, theme.textDim, "700");
-    this.clockText = label(44, theme.textBright, "700");
-    this.scoreText = label(13, theme.textDim, "600");
+    this.nameText = label(13, theme.textDim, fonts.slab);
+    this.clockText = label(44, theme.textBright, fonts.slab);
+    this.scoreText = label(13, theme.textDim, fonts.ui);
 
-    this.addChild(this.timeRing, this.discs);
+    this.addChild(this.paper, this.timeRing, this.discs);
     this.addChild(this.nameText, this.clockText, this.scoreText);
   }
 
   /**
    * Point at a contestant. Discs are reconciled by position rather than
    * rebuilt, so a re-render costs nothing when only a ruling changed.
+   *
+   * `cutFor` is what the shape is made from: the name, or something more when
+   * both contestants have the same one.
    */
-  setSeat(seat: SeatView, warnAtMs: number): void {
-    const rebuild = seat.letters.length !== this.letters.length;
+  setSeat(seat: SeatView, warnAtMs: number, cutFor = seat.player): void {
+    const rebuild =
+      seat.letters.length !== this.letters.length || cutFor !== this.cutFor;
+    if (cutFor !== this.cutFor) {
+      this.cutFor = cutFor;
+      this.shape = donutShape(cutFor);
+    }
     this.seat = seat;
     this.warnAtMs = warnAtMs;
     this.remainingMs = seat.remainingMs;
@@ -75,7 +97,9 @@ export class Rosco extends Container {
     if (rebuild) {
       for (const disc of this.letters) disc.destroy({ children: true });
       this.letters = seat.letters.map((letter, index) => {
-        const disc = new LetterDisc(letter, () => this.onPick(index));
+        const disc = new LetterDisc(letter, `${cutFor} ${index}`, () =>
+          this.onPick(index),
+        );
         this.discs.addChild(disc);
         return disc;
       });
@@ -112,7 +136,7 @@ export class Rosco extends Container {
 
   /**
    * How much of the letters is showing. A donut too small to read them says
-   * more as a ring of colours, so they fade out on the way down.
+   * more as a ring of marks, so they fade out on the way down.
    */
   setLettering(amount: number): void {
     // Stepped, for the same reason as the pulse.
@@ -120,6 +144,7 @@ export class Rosco extends Container {
     if (stepped === this.lettering) return;
     this.lettering = stepped;
     for (const disc of this.letters) disc.setLettering(stepped);
+    this.fitTexts();
   }
 
   /** One frame: the clock readout and the pulse under the active letter. */
@@ -146,7 +171,7 @@ export class Rosco extends Container {
 
   /** Radius of the circle the letter discs sit on. */
   private get ringRadius(): number {
-    return this.radius - this.discRadius - 1;
+    return this.radius * OUTER_MIN - this.discRadius * 1.05;
   }
 
   /**
@@ -172,26 +197,39 @@ export class Rosco extends Container {
       disc.place(Math.cos(angle) * r, Math.sin(angle) * r, size);
     });
 
+    this.paper
+      .clear()
+      .poly(this.sized(this.shape.outer))
+      .fill({ color: theme.donut })
+      .poly(this.sized(this.shape.hole))
+      .fill({ color: theme.bg });
+
     const d = this.diameter;
-    setSize(this.clockText, Math.max(8, d * 0.17));
     this.fitTexts();
 
-    this.nameText.position.set(0, -d * 0.145);
-    this.clockText.position.set(0, -d * 0.01);
-    this.scoreText.position.set(0, d * 0.125);
+    const [x, y] = this.shape.centre.map((v) => v * this.radius);
+    this.nameText.position.set(x, y - d * 0.135);
+    this.clockText.position.set(x, y - d * 0.005);
+    this.scoreText.position.set(x, y + d * 0.135);
 
     // The clock string is unchanged but its font size is not.
     this.shownClock = "";
   }
 
-  /** The name and the score, made smaller if they would reach the letters. */
+  private sized(points: Point[]): number[] {
+    return points.flatMap(([x, y]) => [x * this.radius, y * this.radius]);
+  }
+
+  /** The texts in the hole, made smaller if they would reach its edge. */
   private fitTexts(): void {
     const d = this.diameter;
-    const room = (this.ringRadius - this.discRadius) * 2 * 0.76;
-    shrink(this.nameText, Math.max(10, d * 0.052), room);
-    shrink(this.scoreText, Math.max(10, d * 0.05), room);
-    // Already as small as it goes: better gone than written over the ring.
-    this.scoreText.visible = this.scoreText.width <= room + 1;
+    if (d <= 0) return;
+    // The hole is narrower where the name and the score are.
+    shrink(this.nameText, Math.max(9, d * 0.06), d * 0.36);
+    shrink(this.clockText, Math.max(8, d * 0.13), d * 0.42);
+    shrink(this.scoreText, Math.max(8, d * 0.036), d * 0.34);
+    // A count too small to read is only in the clock's way.
+    this.scoreText.visible = this.lettering > 0.5;
   }
 
   /** Everything that only changes when the match does. */
@@ -204,7 +242,7 @@ export class Rosco extends Container {
 
     const total = seat.letters.filter((l) => l.inPlay).length;
     const left = total - seat.correct - seat.wrong;
-    this.scoreText.text = `✓ ${seat.correct} · ✗ ${seat.wrong} · ${left === 1 ? "en queda" : "en queden"} ${left}`;
+    this.scoreText.text = `✓ ${seat.correct}  ✗ ${seat.wrong}\n${left === 1 ? "en queda" : "en queden"} ${left}`;
     this.fitTexts();
 
     this.letters.forEach((disc, i) => {
@@ -238,34 +276,29 @@ export class Rosco extends Container {
           : theme.textDim;
 
     const fraction = Math.max(0, Math.min(1, ms / Math.max(1, seat.limitMs)));
-    const r = this.ringRadius - this.discRadius - this.diameter * 0.022;
-    const width = Math.max(2, this.diameter * 0.014);
-
     const g = this.timeRing.clear();
-    if (r <= width) return;
-
-    g.circle(0, 0, r).stroke({ width, color: theme.trackBorder, alpha: 0.7 });
     if (fraction <= 0) return;
 
-    // Drains clockwise from the top, mirroring the way the letters run. The
-    // moveTo is load-bearing: `arc` joins the path's current point to the
-    // start of the sweep, which otherwise draws a spoke out of the middle.
-    const from = -Math.PI / 2;
-    g.moveTo(Math.cos(from) * r, Math.sin(from) * r);
-    g.arc(0, 0, r, from, from + fraction * Math.PI * 2).stroke({
-      width,
+    // Along the edge of the hole. It is used up from the first letter on, the
+    // way the letters run, so the last seconds are over the last letters.
+    g.poly(this.sized(lastPart(this.shape.hole, fraction)), false).stroke({
+      width: Math.max(2, this.diameter * 0.016),
       color: urgent
         ? theme.danger
         : this.isActive
-          ? theme.accent
+          ? theme.textBright
           : theme.textDim,
-      cap: "round",
-      alpha: this.isActive || urgent ? 1 : 0.5,
+      join: "round",
     });
   }
 }
 
-/** One letter of the alphabet, as a disc on the ring. */
+/**
+ * One letter of the alphabet, on the ring.
+ *
+ * How it was ruled is told by shape and by light against dark, never by
+ * colour alone: a tired projector takes the colours first.
+ */
 class LetterDisc extends Container {
   private bg = new Graphics();
   /** Not `label`: pixi's Container already declares that as a string. */
@@ -279,10 +312,13 @@ class LetterDisc extends Container {
   private size = 0;
   private lettering = 1;
 
-  constructor(view: LetterView, onPick: () => void) {
+  private outline: Point[];
+
+  constructor(view: LetterView, cutFor: string, onPick: () => void) {
     super();
     this.view = view;
-    this.caption = label(12, theme.textBright, "700");
+    this.outline = snippet(cutFor);
+    this.caption = label(12, theme.ink, fonts.slab);
     this.caption.text = view.letter;
     this.addChild(this.bg, this.caption);
 
@@ -349,7 +385,7 @@ class LetterDisc extends Container {
     this.position.set(x, y);
     this.size = size;
     this.hitArea = new Circle(0, 0, size);
-    setSize(this.caption, Math.max(8, size * 1.15));
+    setSize(this.caption, Math.max(7, size * 0.98));
     this.redraw();
   }
 
@@ -357,70 +393,66 @@ class LetterDisc extends Container {
     const s = this.size;
     if (s <= 0) return;
 
-    const paint = this.view.inPlay ? PAINT[this.view.ruling] : BLANK;
+    const { inPlay, ruling } = this.view;
+    const g = this.bg.clear();
+    const blob = (radius: number) =>
+      g.poly(this.outline.flatMap(([x, y]) => [x * radius, y * radius]));
 
     // The letter on the table is drawn bigger and ringed, so it reads before
-    // the colours do — the host is looking for "where am I", not "how did
-    // that go".
-    const scale = this.onTable ? 1.3 : 1;
-    const radius = s * scale;
-    const dim = this.hot ? 1 : 0.55;
+    // the rulings do: the host is looking for "where am I", not "how did
+    // that go". On the donut that waits, it is only ringed.
+    const scale = this.onTable && this.hot ? 1.18 : 1;
+    let text: keyof Palette = "ink";
 
-    const g = this.bg.clear();
-    g.circle(0, 0, radius).fill({ color: theme[paint.fill], alpha: dim });
-    // Without its letter a ruled disc is all colour, or it would be a pale dot.
-    if (this.lettering < 1 && this.view.inPlay && this.view.ruling !== "open") {
-      g.circle(0, 0, radius).fill({
-        color: theme[paint.border],
-        alpha: 0.85 * (1 - this.lettering),
-      });
+    if (this.onTable) {
+      blob(s * scale)
+        .fill({ color: theme.paper })
+        .stroke({ width: Math.max(2, s * 0.2), color: theme.ink });
+    } else if (!inPlay) {
+      text = "faint";
+    } else if (ruling === "correct") {
+      blob(s).fill({ color: theme.ink });
+      text = "paper";
+    } else if (ruling === "wrong") {
+      blob(s).fill({ color: theme.paper });
+      this.strike(g, s);
+    } else if (ruling === "passed") {
+      blob(s * 0.88).stroke({ width: Math.max(1, s * 0.15), color: theme.ink });
+    } else {
+      // Nothing to see, but a finger still has to find it, and with the
+      // letters gone there has to be something left to count.
+      if (this.lettering < 1)
+        blob(s * 0.3).fill({ color: theme.ink, alpha: 1 - this.lettering });
     }
-    g.circle(0, 0, radius).stroke({
-      width: this.onTable ? Math.max(2, s * 0.16) : Math.max(1, s * 0.09),
-      color: this.onTable ? theme.spot : theme[paint.border],
-      alpha: this.onTable ? 0.35 + 0.65 * dim : dim,
-    });
 
-    // Drawn outside the disc so it survives the on-table ring sitting on it.
+    // Drawn outside the letter so it survives the ring of the one on table.
     if (this.selected) {
-      g.circle(0, 0, radius + s * 0.3).stroke({
-        width: Math.max(1, s * 0.11),
-        color: theme.accent,
-        alpha: 0.9,
+      blob(s * scale + s * 0.32).stroke({
+        width: Math.max(2, s * 0.16),
+        color: theme.red,
       });
     }
 
     if (this.onTable && this.pulse > 0) {
-      g.circle(0, 0, radius + s * (0.18 + 0.3 * this.pulse)).stroke({
-        width: Math.max(1, s * 0.1),
-        color: theme.spot,
-        alpha: 0.42 * (1 - this.pulse),
+      blob(s * (scale + 0.16 + 0.3 * this.pulse)).stroke({
+        width: Math.max(1, s * 0.12),
+        color: theme.ink,
+        alpha: 0.6 * (1 - this.pulse),
       });
     }
 
-    this.caption.style.fill = theme[paint.text];
-    this.caption.alpha = (this.onTable ? 1 : dim) * this.lettering;
+    this.caption.style.fill = theme[text];
+    this.caption.alpha = this.lettering;
     this.caption.scale.set(scale);
   }
+
+  /** Crossed out by hand: one stroke, a little longer than the paper. */
+  private strike(g: Graphics, s: number): void {
+    g.moveTo(-s * 0.95, s * 0.7)
+      .lineTo(s * 0.95, -s * 0.72)
+      .stroke({ width: Math.max(1.5, s * 0.2), color: theme.red });
+  }
 }
-
-/** Which colours of the theme a letter is drawn with. */
-interface Paint {
-  fill: keyof Palette;
-  border: keyof Palette;
-  text: keyof Palette;
-}
-
-/** One colour per ruling. Passed is amber because it is not a mistake yet. */
-const PAINT: Record<Ruling, Paint> = {
-  open: { fill: "trackBg", border: "trackBorder", text: "textBright" },
-  correct: { fill: "correctBg", border: "accent", text: "accent" },
-  wrong: { fill: "wrongBg", border: "danger", text: "danger" },
-  passed: { fill: "passedBg", border: "warn", text: "warn" },
-};
-
-/** A letter with no clue written: present, but not in play. */
-const BLANK: Paint = { fill: "bg", border: "panelBorder", text: "faint" };
 
 /** m:ss, or s.t under ten seconds where tenths start to matter. */
 export function clockLabel(ms: number): string {
@@ -434,13 +466,14 @@ export function clockLabel(ms: number): string {
     : `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
-function label(size: number, fill: number, weight: "600" | "700"): Text {
+function label(size: number, fill: number, fontFamily: string): Text {
   const text = new Text({
     text: "",
     style: new TextStyle({
-      fontFamily: fonts.ui,
+      fontFamily,
       fontSize: size,
-      fontWeight: weight,
+      // The slab has one weight, and a faked bold would fill its holes.
+      fontWeight: fontFamily === fonts.slab ? "400" : "700",
       fill,
       align: "center",
     }),

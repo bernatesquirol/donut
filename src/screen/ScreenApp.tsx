@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { renderSVG } from "uqr";
 import { loadConfig } from "../config";
 import { deviceLink } from "../router";
+import { donutShape, snippet } from "../game/cut";
 import { leaderboard, moves, publicWinners } from "../show/ask";
 import { useCountdown } from "../show/countdown";
 import { createDb, paths, type Db } from "../show/db";
@@ -9,7 +10,9 @@ import { followStage } from "../show/store";
 import {
   WILDCARDS,
   type Answer,
+  type Mark,
   type Player,
+  type StagePlayer,
   type Stage,
   type StageAsk,
   type StageGame,
@@ -122,10 +125,13 @@ export function ScreenApp() {
           <GameView db={db} config={config} game={stage.game} stage={stage} />
         )}
         {stage.scene === "break" && (
-          <Fit class="bs-center">
-            <div class="bs-kicker">PUBLICITAT</div>
-            <div class="fit-word bs-huge">{stage.breakLabel}</div>
-          </Fit>
+          <>
+            <Backdrop name={stage.breakLabel} />
+            <Fit class="bs-center">
+              <div class="bs-kicker">PUBLICITAT</div>
+              <div class="fit-word bs-huge">{stage.breakLabel}</div>
+            </Fit>
+          </>
         )}
         {stage.scene === "scores" && <Scores stage={stage} />}
         {stage.scene === "winner" && <Winner stage={stage} />}
@@ -168,11 +174,8 @@ export function ScreenApp() {
 
       {!lobby && !final && (
         <footer class="bs-players">
-          {stage.players.map((p, i) => (
-            <div
-              class={`bs-player ${answering === i ? "on" : ""} side-${i}`}
-              key={i}
-            >
+          {seatsOf(stage).map(({ p, i }) => (
+            <div class={`bs-player ${answering === i ? "on" : ""}`} key={i}>
               <div class="bs-pname">
                 <div class="bs-name">{p.name}</div>
                 <div class="bs-wild">
@@ -200,6 +203,25 @@ function Move(props: { way?: 1 | -1 }) {
   );
 }
 
+/** The contestants from left to right, each with their seat. */
+function seatsOf(stage: Stage): { p: StagePlayer; i: number }[] {
+  const seats = stage.players.map((p, i) => ({ p, i }));
+  return stage.swapSides ? seats.reverse() : seats;
+}
+
+/** The poster's big donut, behind the words. */
+function Backdrop(props: { name: string }) {
+  const path = useMemo(() => {
+    const { outer, hole } = donutShape(props.name);
+    return [outer, hole].map((p) => `M${p.join("L")}Z`).join("");
+  }, [props.name]);
+  return (
+    <svg class="bs-backdrop" viewBox="-1 -1 2 2" aria-hidden="true">
+      <path d={path} fill-rule="evenodd" />
+    </svg>
+  );
+}
+
 function Lobby(props: {
   stage: Stage;
   qr: string;
@@ -212,12 +234,13 @@ function Lobby(props: {
   const newest = new Set(names.slice(-3).map(([id]) => id));
   return (
     <div class="bs-lobby">
+      <Backdrop name={props.stage.title} />
       <Fit class="bs-lobby-left">
         <div class="fit-word bs-logo">{props.stage.title || "EL DONUT"}</div>
         <div class="bs-vs">
-          <span>{props.stage.players[0]?.name}</span>
+          <span>{seatsOf(props.stage)[0]?.p.name}</span>
           <i>vs</i>
-          <span>{props.stage.players[1]?.name}</span>
+          <span>{seatsOf(props.stage)[1]?.p.name}</span>
         </div>
         <div class="bs-cloud">
           {names.map(([id, p]) => (
@@ -246,7 +269,12 @@ function GameView(props: {
   if (game.kind === "donut") {
     return (
       <div class="bs-game donut">
-        <DonutBoard config={props.config} room={game.room} title={game.title} />
+        <DonutBoard
+          config={props.config}
+          room={game.room}
+          title={game.title}
+          swapped={!!stage.swapSides}
+        />
       </div>
     );
   }
@@ -325,7 +353,7 @@ function GameView(props: {
         <Fit class="bs-card">
           {who && <div class="bs-who">{who}</div>}
           <div class="bs-quote">“{game.text}”</div>
-          <div class="bs-options">
+          <div class={`bs-options ${reveal ? "shown" : ""}`}>
             {game.options.map((o, i) => {
               const cls = reveal
                 ? `${reveal.correct === i ? "right" : ""} ${reveal.chosen === i ? "chosen" : ""}`
@@ -337,7 +365,6 @@ function GameView(props: {
               );
             })}
           </div>
-          {reveal?.detail && <div class="bs-detail">{reveal.detail}</div>}
           <Marks game={game} stage={stage} />
         </Fit>
       )}
@@ -360,16 +387,49 @@ function TurnView(props: { db: Db; turn: NonNullable<StageGame["turn"]> }) {
   );
 }
 
+/** What is cut out of the paper once a question is resolved. */
+const CUTS = {
+  correct: "M-.56 .04L-.33 -.2L-.13 .08L.4 -.5L.6 -.27L-.1 .52Z",
+  wrong:
+    "M-.5 -.29L-.27 -.52L.02 -.2L.33 -.5L.51 -.28L.22 .02L.52 .3L.28 .52L-.01 .23L-.31 .5L-.52 .27L-.22 -.01Z",
+};
+const MARK_LABEL: Record<Mark, string> = {
+  open: "pendent",
+  correct: "encertada",
+  wrong: "fallada",
+};
+
+/** A question of a contestant: a scrap of paper with its number, then ✓ or ✗. */
+function PaperMark(props: { mark: Mark; n: number; cutFor: string }) {
+  const { mark, n, cutFor } = props;
+  const paper = useMemo(() => `M${snippet(cutFor).join("L")}Z`, [cutFor]);
+  return (
+    <svg
+      class={`bs-paper ${mark}`}
+      viewBox="-1 -1 2 2"
+      role="img"
+      aria-label={`Pregunta ${n}: ${MARK_LABEL[mark]}`}
+    >
+      <path d={paper} />
+      {mark === "open" ? (
+        <text y="0.36" text-anchor="middle">
+          {n}
+        </text>
+      ) : (
+        <path class="cut" d={CUTS[mark]} />
+      )}
+    </svg>
+  );
+}
+
 function Marks(props: { game: StageGame; stage: Stage }) {
   return (
     <div class="bs-marks">
-      {props.game.marks.map((marks, s) => (
-        <div key={s} class="bs-markrow">
-          <span>{props.stage.players[s]?.name}</span>
-          {marks.map((m, i) => (
-            <i key={i} class={m}>
-              {m === "correct" ? "✓" : m === "wrong" ? "✗" : ""}
-            </i>
+      {seatsOf(props.stage).map(({ p, i: seat }) => (
+        <div key={seat} class="bs-markrow">
+          <span>{p.name}</span>
+          {props.game.marks[seat].map((m, i) => (
+            <PaperMark key={i} mark={m} n={i + 1} cutFor={`${p.name} ${i}`} />
           ))}
         </div>
       ))}
@@ -487,22 +547,25 @@ function Scores(props: { stage: Stage }) {
         <thead>
           <tr>
             <th />
-            <th>{stage.players[0]?.name}</th>
-            <th>{stage.players[1]?.name}</th>
+            {seatsOf(stage).map(({ p, i }) => (
+              <th key={i}>{p.name}</th>
+            ))}
           </tr>
         </thead>
         <tbody>
           {stage.table.map((row, i) => (
             <tr key={i}>
               <td>{row.title}</td>
-              <td>{row.points[0]}</td>
-              <td>{row.points[1]}</td>
+              {seatsOf(stage).map(({ i }) => (
+                <td key={i}>{row.points[i]}</td>
+              ))}
             </tr>
           ))}
           <tr class="total">
             <td>TOTAL</td>
-            <td>{stage.players[0]?.total}</td>
-            <td>{stage.players[1]?.total}</td>
+            {seatsOf(stage).map(({ p, i }) => (
+              <td key={i}>{p.total}</td>
+            ))}
           </tr>
         </tbody>
       </table>
@@ -595,10 +658,10 @@ function Confetti() {
             left: `${(i * 37) % 100}%`,
             animationDelay: `${(i * 113) % 3000}ms`,
             background: [
-              "#2fbfa8",
-              "#ff5c8a",
-              "#e8c547",
-              "#6aa8ff",
+              "var(--lilac)",
+              "var(--red)",
+              "var(--text)",
+              "var(--lilac)",
               "var(--text)",
             ][i % 5],
           }}

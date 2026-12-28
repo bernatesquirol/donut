@@ -1,7 +1,7 @@
 import { Application } from "pixi.js";
 import type { AppConfig } from "../config";
 import { timeLimitOf, type GameDoc } from "../doc/types";
-import { theme } from "../theme";
+import { loadFonts, theme } from "../theme";
 import { Match, type MatchOptions, type MatchState } from "./match";
 import { followTheme } from "./repaint";
 import { Scene, type SceneTap } from "./Scene";
@@ -63,6 +63,7 @@ export async function createGame(
   host: HTMLElement,
   opts: GameOptions,
 ): Promise<GameHandle> {
+  await loadFonts();
   const app = new Application();
   await app.init({
     background: theme.bg,

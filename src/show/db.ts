@@ -52,17 +52,15 @@ export interface Current {
   openedAt: number;
 }
 
-let shared: Db | null = null;
+/** One of each at most: the start page reads the real one and plays the trial. */
+const shared: { trial?: Db; real?: Db } = {};
 
 export function createDb(config: AppConfig): Db {
-  if (shared) return shared;
+  if (config.live.trial) return (shared.trial ??= new LocalDb("donut.trial"));
   const fb = config.live.firebase;
-  shared = config.live.trial
-    ? new LocalDb("donut.trial")
-    : firebaseConfigured(fb)
-      ? new FirebaseDb(fb)
-      : new LocalDb("donut.db");
-  return shared;
+  return (shared.real ??= firebaseConfigured(fb)
+    ? new FirebaseDb(fb)
+    : new LocalDb("donut.db"));
 }
 
 /** Firebase rejects `undefined`; a JSON round trip drops it. */

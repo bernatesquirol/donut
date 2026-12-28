@@ -32,6 +32,9 @@ export class QuestionPanel extends Container {
   private clueText: Text;
   private answerText: Text;
 
+  /** For a room: no box, big letters, from the left. */
+  private poster = false;
+
   private view: QuestionView | null = null;
   /**
    * Set when the words change. Fitting the clue costs a dozen text
@@ -103,6 +106,22 @@ export class QuestionPanel extends Container {
     this.layout(this.w, this.h);
   }
 
+  get isPoster(): boolean {
+    return this.poster;
+  }
+
+  setPoster(poster: boolean): void {
+    if (poster === this.poster) return;
+    this.poster = poster;
+    this.dirty = true;
+    for (const t of [this.labelText, this.promptText, this.clueText]) {
+      t.anchor.set(poster ? 0 : 0.5, 0.5);
+      t.style.align = poster ? "left" : "center";
+    }
+    this.labelText.style.fontFamily = poster ? fonts.slab : fonts.ui;
+    this.labelText.style.fontWeight = poster ? "400" : "700";
+  }
+
   /**
    * Fill a box of this size, drawn from the panel's own origin.
    *
@@ -124,24 +143,33 @@ export class QuestionPanel extends Container {
     const active = this.view?.active ?? true;
     const pad = metrics.panelPad;
 
-    this.bg
-      .clear()
-      .roundRect(0, 0, width, height, metrics.radius)
-      .fill({ color: theme.panelBg })
-      .stroke({
-        width: active ? 2 : 1,
-        color: active ? theme.accent : theme.panelBorder,
-        alignment: 0,
-      });
+    this.bg.clear();
+    if (!this.poster) {
+      this.bg
+        .roundRect(0, 0, width, height, metrics.radius)
+        .fill({ color: theme.panelBg })
+        .stroke({
+          width: active ? 2 : 1,
+          color: active ? theme.accent : theme.panelBorder,
+          alignment: 0,
+        });
+    }
 
     const inner = Math.max(40, width - pad * 2);
-    const centre = width / 2;
+    const centre = this.poster ? pad : width / 2;
+    const big = this.poster ? 2.2 : 1;
 
     // The furniture: short, fixed, and sized off the box. Measured rather
     // than assumed to be one line, so a long contestant name that wraps
     // pushes the clue down instead of sitting on top of it.
-    setSize(this.labelText, fit(height * 0.1, width * 0.035, 9, 14));
-    setSize(this.promptText, fit(height * 0.11, width * 0.042, 10, 16));
+    setSize(
+      this.labelText,
+      fit(height * 0.1, width * 0.035 * big, 9, 14 * big),
+    );
+    setSize(
+      this.promptText,
+      fit(height * 0.11, width * 0.042 * big, 10, 16 * big),
+    );
 
     let head = pad * 0.5;
     if (this.labelText.visible) {
@@ -176,7 +204,7 @@ export class QuestionPanel extends Container {
       inner,
       band,
       11,
-      fit(height * 0.24, width * 0.08, 13, 34),
+      fit(height * 0.24, width * 0.08, 13, 34 * big),
     );
     this.clueText.position.set(centre, head + band / 2);
   }

@@ -7,58 +7,57 @@
  * drawn colour was for by its value.
  */
 const dark = {
-  bg: 0x0b0d11,
+  bg: 0x131118,
 
-  panelBg: 0x12151c,
-  panelBorder: 0x222836,
+  panelBg: 0x1d1a25,
+  panelBorder: 0x3a3648,
 
-  trackBg: 0x1a1f29,
-  trackBorder: 0x2a3140,
+  trackBg: 0x272331,
+  trackBorder: 0x5a5570,
 
-  accent: 0x2fbfa8,
+  accent: 0xc3c5e6,
   /** On top of the accent. */
-  onAccent: 0x08120f,
-  danger: 0xff5c8a,
-  /** Passed letters and the clock in its last few seconds. */
-  warn: 0xe8a33c,
-  /** The letter on the table. Stands out more than anything on the stage. */
-  spot: 0xffffff,
+  onAccent: 0x15131a,
+  danger: 0xff8d92,
+  /** The clock stopped. */
+  warn: 0xf0c46a,
 
-  /** Behind a letter that was ruled. */
-  correctBg: 0x11463d,
-  wrongBg: 0x4a1526,
-  passedBg: 0x40320f,
-  /** A letter that is not in play. */
-  faint: 0x39404e,
+  /** The donut is the same piece of paper in both themes, and so is its ink. */
+  donut: 0xa9abc8,
+  ink: 0x121017,
+  paper: 0xfdfcff,
+  red: 0xc20f1e,
+  /** On the donut, a letter that is not in play. */
+  faint: 0x74769a,
 
-  textDim: 0x6b7686,
-  textBright: 0xe8edf5,
+  textDim: 0xc9c6d6,
+  textBright: 0xf7f6fa,
 };
 
 export type Palette = typeof dark;
 
 const light: Palette = {
-  bg: 0xf1f4f9,
+  bg: 0xf7f6fa,
 
   panelBg: 0xffffff,
-  panelBorder: 0xd5dce8,
+  panelBorder: 0xcfcddc,
 
-  trackBg: 0xe6ebf3,
-  trackBorder: 0xbcc6d6,
+  trackBg: 0xe6e5ef,
+  trackBorder: 0x8f90ad,
 
-  accent: 0x08705f,
+  accent: 0x2b2740,
   onAccent: 0xfefefe,
-  danger: 0xbf1f50,
-  warn: 0x855900,
-  spot: 0x05070a,
+  danger: 0xc10e1d,
+  warn: 0x7d4b00,
 
-  correctBg: 0xbfe9e0,
-  wrongBg: 0xfbd0de,
-  passedBg: 0xf7e2ad,
-  faint: 0xa3aec0,
+  donut: dark.donut,
+  ink: dark.ink,
+  paper: dark.paper,
+  red: dark.red,
+  faint: dark.faint,
 
-  textDim: 0x566173,
-  textBright: 0x151a23,
+  textDim: 0x423e50,
+  textBright: 0x131118,
 };
 
 export const palettes = { dark, light };
@@ -78,5 +77,24 @@ export const metrics = {
 } as const;
 
 export const fonts = {
-  ui: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+  ui: "Archivo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+  /** Loud and wide: letters, names, numbers. Never a sentence. */
+  slab: "'Holtwood One SC', 'Alfa Slab One', Rockwell, Georgia, serif",
 } as const;
+
+/**
+ * Before drawing on a canvas: unlike a page, it does not draw again when a
+ * font arrives. A font that does not come must not stop the show.
+ */
+export async function loadFonts(): Promise<void> {
+  const wait = new Promise((done) => setTimeout(done, 3000));
+  const all = [
+    "700 20px Archivo",
+    "600 20px Archivo",
+    "20px 'Holtwood One SC'",
+  ];
+  await Promise.race([
+    Promise.allSettled(all.map((font) => document.fonts.load(font, "Aç1"))),
+    wait,
+  ]);
+}
