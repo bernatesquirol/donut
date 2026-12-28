@@ -7,7 +7,7 @@ import { addNotice, failNotice } from "../ui/notice";
 import { startConsole } from "./console";
 
 /**
- * Route `/`: the host's console, full-screen.
+ * Route `/donut`, and `/?id=`: the host's console, full-screen.
  *
  * Resolves the round, then hands the whole screen to `startConsole`, which
  * the admin screen also uses for the final.
@@ -19,14 +19,14 @@ export async function mount(root: HTMLElement): Promise<void> {
 
   // Resolving may go to the network, so say so, and stay on this notice if it
   // comes back empty-handed.
-  const notice = addNotice(root, "Loading…");
+  const notice = addNotice(root, "Carregant…");
   let doc: GameDoc;
   try {
     doc = await resolveDoc(config);
   } catch (err) {
     failNotice(
       notice,
-      "Could not load that round",
+      "No s'ha pogut carregar la ronda",
       err instanceof Error ? err.message : String(err),
     );
     return;
@@ -43,7 +43,7 @@ export async function mount(root: HTMLElement): Promise<void> {
 /**
  * Which round to play.
  *
- *   /                 the most recently saved local document, else the demo
+ *   /donut            the most recently saved local document, else the demo
  *   /?id=<docId>      that document — this browser's copy if it has one,
  *                     otherwise the published one from shared storage
  *   /?id=…&v=<hash>   that exact published version, ignoring any local copy
@@ -72,13 +72,13 @@ async function resolveDoc(config: AppConfig): Promise<GameDoc> {
 
   if (!remote.enabled) {
     throw new Error(
-      `Nothing saved on this machine under "${id}", and no shared store is ` +
-        `configured to look in.`,
+      `En aquest ordinador no hi ha res desat amb l'identificador «${id}», i ` +
+        `no hi ha cap magatzem compartit configurat on buscar-ho.`,
     );
   }
   throw new Error(
     version
-      ? `No published version "${version}" of "${id}".`
-      : `Nothing published under "${id}".`,
+      ? `No hi ha cap versió «${version}» publicada de «${id}».`
+      : `No hi ha res publicat amb l'identificador «${id}».`,
   );
 }

@@ -44,7 +44,9 @@ export function Prep(props: {
     const hasGames = show.order.some((i) => i.type !== "break");
     if (
       hasGames &&
-      !confirm("Substituir les proves d'aquesta sessió pel que has enganxat?")
+      !confirm(
+        "Vols substituir les proves d'aquesta sessió pel que has enganxat?",
+      )
     ) {
       return;
     }
@@ -86,7 +88,7 @@ export function Prep(props: {
   }
 
   function removeItem(index: number): void {
-    if (!confirm("Treure aquest element de l'ordre?")) return;
+    if (!confirm("Vols treure aquest element de l'ordre?")) return;
     onChange({ ...show, order: show.order.filter((_, i) => i !== index) });
   }
 
@@ -210,7 +212,7 @@ export function Prep(props: {
         />
         <div class="row" style={{ marginTop: "10px" }}>
           <button class="primary" disabled={!script.trim()} onClick={interpret}>
-            Interpretar el guió
+            Interpreta el guió
           </button>
         </div>
         {warnings.length > 0 && (
@@ -269,7 +271,7 @@ export function Prep(props: {
       </section>
 
       <section class="card">
-        <h2>Afegir a l'ordre</h2>
+        <h2>Afegeix a l'ordre</h2>
         <div class="row">
           {(Object.keys(SCHEMAS) as GameKind[]).map((type) => (
             <button key={type} class="sm" onClick={() => addGame(type)}>
@@ -289,7 +291,7 @@ export function Prep(props: {
           disabled={props.state !== "pending" && props.state !== "failed"}
           onClick={props.onSave}
         >
-          Desar ara
+          Desa ara
         </button>
       </div>
     </div>

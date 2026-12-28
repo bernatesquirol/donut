@@ -188,14 +188,14 @@ export function summarise(
   const before = board.entries.length;
   const after = applyRows(board, rows, mode).entries.length;
 
-  const noun = rows.length === 1 ? "clue" : "clues";
+  const noun = rows.length === 1 ? "pista" : "pistes";
   if (mode === "replace") {
-    return `${rows.length} ${noun}, replacing all ${before} letters on this board.`;
+    return `${rows.length} ${noun}, en lloc de les ${before} lletres d'aquest donut.`;
   }
   const added = after - before;
   return added > 0
-    ? `${rows.length} ${noun}, ${added} of them on letters this board does not have yet.`
-    : `${rows.length} ${noun}, all landing on letters already on this board.`;
+    ? `${rows.length} ${noun}, ${added} de les quals amb lletres que aquest donut encara no té.`
+    : `${rows.length} ${noun}, per a lletres que aquest donut ja té.`;
 }
 
 // --- internals ------------------------------------------------------------

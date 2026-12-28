@@ -1,0 +1,114 @@
+/* The start page: the big screen over the controls, a phone beside them. */
+
+.start {
+  box-sizing: border-box;
+  height: 100dvh;
+  min-height: 860px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px;
+  color: var(--text);
+}
+.start a {
+  color: var(--accent);
+}
+.start-top,
+.start-top nav,
+.start-picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 13px;
+}
+.start-top h1 {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.start-picks {
+  gap: 8px;
+}
+.start-picks .link {
+  margin-left: 8px;
+}
+.start-how {
+  margin: 0;
+  font-size: 13px;
+}
+.start-frames {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "screen phone" "controls phone";
+  gap: 12px 16px;
+}
+.start-frames section {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.start-frames h2 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font-size: 12px;
+  color: var(--dim);
+}
+.start-frames h2 a {
+  font-weight: 400;
+}
+.start-frames iframe {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--control-line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.start-screen {
+  grid-area: screen;
+}
+.start-screen iframe {
+  align-self: center;
+  width: auto;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+}
+.start-phone {
+  grid-area: phone;
+}
+.start-phone iframe {
+  max-height: 780px;
+}
+.start-controls {
+  grid-area: controls;
+}
+
+@media (max-width: 900px) {
+  .start {
+    height: auto;
+  }
+  .start-frames {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 640px 640px;
+    grid-template-areas: "screen" "controls" "phone";
+  }
+  .start-screen iframe {
+    flex: none;
+    width: 100%;
+  }
+  .start-phone iframe {
+    align-self: center;
+    max-width: 390px;
+  }
+}

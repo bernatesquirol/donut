@@ -6,6 +6,7 @@ import {
   TextStyle,
 } from "pixi.js";
 import type { AppConfig } from "../config";
+import { deName } from "../show/words";
 import { fonts, metrics, theme } from "../theme";
 import { QuestionPanel } from "./QuestionPanel";
 import { Rosco, shrink } from "./Rosco";
@@ -22,8 +23,11 @@ export interface SceneTap {
   box?: { x: number; y: number; w: number; h: number };
 }
 
-/** How much smaller the opponent's donut is on a contestant's own screen. */
+/** How much smaller the other donut is when one of them is the big one. */
 const UNFOCUSED = 0.52;
+
+/** How long the donuts take to trade sizes when the spotlight moves. */
+const SPOTLIGHT_MS = 800;
 
 /**
  * How much of their space the donuts give up to a row of panels across the
@@ -41,26 +45,10 @@ const CROWDED = 0.78;
 const MIN_PANEL = 290;
 const DROP_ORDER: QuestionRole[] = ["next", "opponent"];
 
-/** Which edge of the stage a donut ended up against. "" when neither. */
-type Side = "left" | "right" | "top" | "bottom" | "";
-
-/**
- * How a screen points at a donut. Spelled out as well as arrowed because
- * "left" and "right" is how a studio talks about the two contestants, and an
- * arrow on its own means nothing the moment the stage stacks them instead.
- */
-const SIDE_LABEL: Record<Side, string> = {
-  left: "← LEFT",
-  right: "RIGHT →",
-  top: "↑ TOP",
-  bottom: "BOTTOM ↓",
-  "": "",
-};
-
 /**
  * The kicker over each panel.
  *
- * Exactly one CURRENT on the stage — the question being read out — and NEXT
+ * Exactly one ARA on the stage — the question being read out — and SEGÜENT
  * on everything else, because everything else *is* that contestant's next
  * question: the read-ahead under the donut with the table, and the letter
  * the waiting contestant is sitting on under theirs. "Opponent" is a word
@@ -68,9 +56,9 @@ const SIDE_LABEL: Record<Side, string> = {
  * has already said that.
  */
 const ROLE_LABEL: Record<QuestionRole, string> = {
-  current: "CURRENT",
-  next: "NEXT",
-  opponent: "NEXT",
+  current: "ARA",
+  next: "SEGÜENT",
+  opponent: "SEGÜENT",
   notice: "",
 };
 
@@ -125,6 +113,8 @@ interface Placement {
  *   setClocks(ms[])  the readings — every frame, because a live clock runs
  *                    between changes
  *   setFocus(seat)   whose donut is the big one; null means "both equal"
+ *   setSpotlight(s)  the same, but it moves with the turn: animated, and the
+ *                    donuts stay on their own side of the stage
  *   resize(w, h)     the host owns the size; the scene never reads the window
  *   update(deltaMS)  one tick
  *   onTap            a letter was clicked
@@ -142,12 +132,20 @@ export class Scene extends Container {
 
   private view: MatchView | null = null;
   private clocks: number[] = [];
-  /** Per seat, filled in by the layout that decided where the donuts went. */
-  private sides: Side[] = [];
   private focus: number | null = null;
+  private spotlight: number | null = null;
+  /** Per seat, the size it is drawn at now: 1 for the big one. */
+  private weights: number[] = [];
+  /** Sizes trading places, while they do. */ private trade: {
+    from: number[];
+    ms: number;
+    drawn?: number;
+  } | null = null;
+  /** Puts the rings where `weights` says, as the last layout left them. */
+  private placeRings: () => void = () => {};
   private title = "";
   /** Top-right corner: the help key, plus whatever is currently switched off. */
-  private hint = "H  KEYS";
+  private hint = "";
 
   private w = 0;
   private h = 0;
@@ -176,7 +174,7 @@ export class Scene extends Container {
 
   /** Shown top-left: the round's name. */
   setTitle(title: string): void {
-    this.title = (title || "Untitled").toUpperCase();
+    this.title = (title || "Sense títol").toUpperCase();
     this.topLeft.text = this.title;
     this.fitBar();
   }
@@ -211,6 +209,20 @@ export class Scene extends Container {
   }
 
   /**
+   * Make one donut the big one for as long as it is that contestant's turn.
+   * Unlike `setFocus` nobody changes sides, and the sizes ease from one to
+   * the other: on a screen everyone is watching, the change *is* the news.
+   */
+  setSpotlight(seat: number | null): void {
+    if (seat === this.spotlight) return;
+    this.spotlight = seat;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.trade =
+      this.roscos.length && !still ? { from: [...this.weights], ms: 0 } : null;
+    this.layout();
+  }
+
+  /**
    * Ring one letter as "the one being edited". Independent of the letter on
    * the table, which the rules own: the creator is looking at a document, not
    * playing a round.
@@ -236,6 +248,11 @@ export class Scene extends Container {
 
   /** One frame. `deltaMS` comes from the pixi ticker. */
   update(deltaMS: number): void {
+    if (this.trade) {
+      this.trade.ms += deltaMS;
+      this.easeWeights();
+      this.placeRings();
+    }
     for (const rosco of this.roscos) rosco.update(deltaMS);
   }
 
@@ -258,6 +275,7 @@ export class Scene extends Container {
       this.addChild(rosco);
       return rosco;
     });
+    this.trade = null;
     this.layout();
   }
 
@@ -285,6 +303,7 @@ export class Scene extends Container {
 
   private layout(): void {
     if (this.w <= 0 || this.h <= 0) return;
+    this.easeWeights();
 
     const pad = metrics.panelPad;
     const topH = clamp(this.h * 0.08, 28, 52);
@@ -303,9 +322,7 @@ export class Scene extends Container {
       ? this.placeColumns(this.questions, topH, pad)
       : this.placeRow(this.shownQuestions(), topH, pad);
 
-    this.drawPanels(placements, columned);
-    // Reads which side of the stage each donut ended up on, so it waits for
-    // whichever `place*` ran above to have put them there.
+    this.drawPanels(placements);
     this.writeStatus();
   }
 
@@ -324,15 +341,12 @@ export class Scene extends Container {
     shrink(this.topRight, 12, side);
   }
 
-  /** The middle of the top bar: who is up, which side they are, the clock. */
+  /** The middle of the top bar: whose turn it is, and the clock. */
   private writeStatus(): void {
     const view = this.view;
     if (!view) return;
 
-    this.topMid.text = statusLine(
-      view,
-      SIDE_LABEL[this.sides[view.turn] ?? ""],
-    );
+    this.topMid.text = statusLine(view);
     // A strike showing is the one case where "running" is not reassuring.
     this.topMid.style.fill = view.result
       ? theme.accent
@@ -392,6 +406,8 @@ export class Scene extends Container {
     const midH = Math.max(40, this.h - topH - bandH - pad * 2);
     const bandY = this.h - bandH - pad;
 
+    // The questions go straight to where the columns are headed; only the
+    // rings travel. A clue that re-wraps on every frame cannot be read.
     const weights = this.columnWeights();
     const total = weights.reduce((a, b) => a + b, 0);
     const free = this.w - pad * (n + 1);
@@ -402,20 +418,26 @@ export class Scene extends Container {
     // thought to try. Sized off the widest and shared out by weight rather
     // than each ring filling its own column, or a screen whose height binds
     // would draw both donuts the same size and lose which one is focused.
-    const biggest = Math.max(...weights);
-    const widest = (free * biggest) / total;
-    const unit =
-      Math.max(40, Math.min(widest, midH)) *
-      clamp(this.config.game.roscoSize, 0.3, 1);
+    this.placeRings = () => {
+      const now = this.weights;
+      const sum = now.reduce((a, b) => a + b, 0);
+      const unit =
+        Math.max(40, Math.min(free / sum, midH)) *
+        clamp(this.config.game.roscoSize, 0.3, 1);
+      let x = pad;
+      for (const seat of this.columnOrder()) {
+        const w = (free * now[seat]) / sum;
+        this.placeRing(seat, x + w / 2, topH + midH / 2, unit);
+        x += w + pad;
+      }
+    };
+    this.placeRings();
 
     const placements: Placement[] = [];
     let x = pad;
 
     for (const seat of this.columnOrder()) {
       const w = (free * weights[seat]) / total;
-
-      this.roscos[seat].position.set(x + w / 2, topH + midH / 2);
-      this.roscos[seat].resize(unit * (weights[seat] / biggest));
 
       stacks[seat].forEach((question, row) => {
         placements.push({
@@ -430,7 +452,6 @@ export class Scene extends Container {
       x += w + pad;
     }
 
-    this.markSides(false);
     return placements;
   }
 
@@ -448,7 +469,8 @@ export class Scene extends Container {
   ): Placement[] {
     const panelH = panelBand(this.h, shown.length);
     const midH = this.h - topH - panelH - pad;
-    this.layoutRoscos(topH, midH, pad, shown.length);
+    this.placeRings = () => this.layoutRoscos(topH, midH, pad, shown.length);
+    this.placeRings();
 
     const n = shown.length;
     if (n === 0) return [];
@@ -502,27 +524,17 @@ export class Scene extends Container {
     panels: number,
   ): void {
     const n = this.roscos.length;
-    if (n === 0 || midH <= 0) {
-      this.markSides(false);
-      return;
-    }
+    if (n === 0 || midH <= 0) return;
 
-    const weights = this.columnWeights();
+    const weights = this.weights;
     const sum = weights.reduce((a, b) => a + b, 0);
-    const biggest = Math.max(...weights);
 
     // Side by side or one above the other — whichever leaves room for the
     // bigger donut. A tall phone-shaped window wants them stacked; a laptop
     // wants them beside each other, and picking by aspect ratio guesses
     // wrong right around square.
-    const beside = Math.min(
-      (this.w - pad * (n + 1)) / sum,
-      (midH - pad) / biggest,
-    );
-    const above = Math.min(
-      (this.w - pad * 2) / biggest,
-      (midH - pad * (n + 1)) / sum,
-    );
+    const beside = Math.min((this.w - pad * (n + 1)) / sum, midH - pad);
+    const above = Math.min(this.w - pad * 2, (midH - pad * (n + 1)) / sum);
     const stacked = above > beside;
 
     const unit =
@@ -540,23 +552,53 @@ export class Scene extends Container {
       const d = diameters[i];
       const along = cursor + d / 2;
       cursor += d + pad;
-      if (stacked) this.roscos[i].position.set(this.w / 2, topH + along);
-      else this.roscos[i].position.set(along, topH + midH / 2);
-      this.roscos[i].resize(d);
+      if (stacked) this.placeRing(i, this.w / 2, topH + along, unit);
+      else this.placeRing(i, along, topH + midH / 2, unit);
     }
-
-    this.markSides(stacked);
   }
 
   // --- shared between the two layouts -----------------------------------
 
   /**
    * One weight per donut, and per column: equal on the host console,
-   * lopsided on a contestant's screen where one of them is theirs.
+   * lopsided on a contestant's screen, where one of them is theirs, and on
+   * the big screen, where one of them is playing. The big one is always 1.
    */
   private columnWeights(): number[] {
+    const big = this.focus ?? this.spotlight;
     return this.roscos.map((_, i) =>
-      this.focus === null || i === this.focus ? 1 : UNFOCUSED,
+      big === null || i === big ? 1 : UNFOCUSED,
+    );
+  }
+
+  /** Bring `weights` up to this moment of the trade, and end it on time. */
+  private easeWeights(): void {
+    const to = this.columnWeights();
+    const trade = this.trade;
+    if (trade && trade.ms < SPOTLIGHT_MS) {
+      const t = ease(trade.ms / SPOTLIGHT_MS);
+      this.weights = to.map((w, i) => trade.from[i] + (w - trade.from[i]) * t);
+      return;
+    }
+    this.trade = null;
+    this.weights = to;
+  }
+
+  /**
+   * One ring at its weight's share of `unit`. In a trade it is drawn once at
+   * full size and scaled: setting every letter again at a new font size, on
+   * both donuts, is too much work for one frame.
+   */
+  private placeRing(seat: number, x: number, y: number, unit: number): void {
+    const rosco = this.roscos[seat];
+    const weight = this.weights[seat];
+    rosco.position.set(x, y);
+    const drawn = this.trade ? (this.trade.drawn ??= unit) : unit * weight;
+    rosco.resize(drawn);
+    rosco.scale.set((unit * weight) / drawn);
+    // Only on the big screen: a contestant still reads their rival's letters.
+    rosco.setLettering(
+      this.focus === null ? (weight - UNFOCUSED) / (1 - UNFOCUSED) : 1,
     );
   }
 
@@ -570,23 +612,6 @@ export class Scene extends Container {
       order.sort((a, b) => Number(a !== this.focus) - Number(b !== this.focus));
     }
     return order;
-  }
-
-  /**
-   * Which edge each donut ended up against. Read off the positions the
-   * layout just chose rather than inferred from seat order: a contestant's
-   * screen puts their own donut first, whichever seat that happens to be.
-   */
-  private markSides(stacked: boolean): void {
-    this.sides = this.roscos.map(() => "" as Side);
-
-    const ranked = this.roscos
-      .map((rosco, seat) => ({ seat, at: stacked ? rosco.y : rosco.x }))
-      .sort((a, b) => a.at - b.at);
-    if (ranked.length < 2) return;
-
-    this.sides[ranked[0].seat] = stacked ? "top" : "left";
-    this.sides[ranked[ranked.length - 1].seat] = stacked ? "bottom" : "right";
   }
 
   /** `panel` when a question was clicked; a letter finds its seat's own. */
@@ -606,7 +631,7 @@ export class Scene extends Container {
   }
 
   /** Reconcile the panel objects and hand each one its box. */
-  private drawPanels(placements: Placement[], columned: boolean): void {
+  private drawPanels(placements: Placement[]): void {
     while (this.panels.length > placements.length) {
       this.panels.pop()?.destroy({ children: true });
     }
@@ -628,35 +653,20 @@ export class Scene extends Container {
     const single = placements.length === 1;
     placements.forEach(({ question, x, y, w, h }, i) => {
       const panel = this.panels[i];
-      panel.set(question, this.headingOf(question, columned, single));
+      panel.set(question, this.headingOf(question, single));
       panel.position.set(x, y);
       panel.layout(w, h);
     });
   }
 
   /**
-   * The line over a panel: what it is for, whose it is, and — when the panel
-   * is not already sitting under that donut — which donut to look at.
-   *
-   * A lone panel drops the role: there is nothing beside it to tell it apart
-   * from. It keeps the side, though, whatever the layout, because a screen
-   * showing one question is a screen whose entire job is "this one, and it
-   * is theirs to answer".
+   * The line over a panel: what it is for, and whose it is. A lone panel
+   * drops the role: there is nothing beside it to tell it apart from.
    */
-  private headingOf(
-    question: QuestionView,
-    columned: boolean,
-    single: boolean,
-  ): string {
+  private headingOf(question: QuestionView, single: boolean): string {
     const role = single ? "" : ROLE_LABEL[question.role];
     const name = question.label.trim().toUpperCase();
-    // In a column the ring above the panel has already pointed at itself. In
-    // a row, only the panels that are not the read-ahead point — that one is
-    // the same donut as the panel beside it.
-    const pointing = single || (!columned && question.role !== "next");
-    const side = pointing ? SIDE_LABEL[this.sides[question.seat] ?? ""] : "";
-
-    return [role, name, side].filter(Boolean).join("  ·  ");
+    return [role, name].filter(Boolean).join("  ·  ");
   }
 }
 
@@ -671,23 +681,25 @@ function panelBand(height: number, panels: number): number {
   return clamp(height * 0.34, 120, 260);
 }
 
-function statusLine(view: MatchView, side: string): string {
+function statusLine(view: MatchView): string {
   if (view.result) return view.result.reason.toUpperCase();
   const seat = view.seats[view.turn];
   if (!seat) return "";
 
-  const clock = view.running ? "RUNNING" : "PAUSED";
+  const clock = view.running ? "EN MARXA" : "PAUSA";
   // Only once a strike is on the board: the host needs to know what the next
   // wrong answer costs, and nothing else. A limit nobody can reach is the
   // "a mistake does not cost the turn" rule, where a count means nothing.
   const strikes =
     seat.strikes > 0 && view.strikeLimit < 100
-      ? ` · STRIKE ${seat.strikes} OF ${view.strikeLimit}`
+      ? ` · ERROR ${seat.strikes} DE ${view.strikeLimit}`
       : "";
-  // Side first, and not only for the host: this line is the biggest thing on
-  // a projected board, so it is where "who has to answer" belongs.
-  const who = [side, seat.player.toUpperCase()].filter(Boolean).join(" ");
-  return `${who} — ${clock}${strikes}`;
+  return `TORN ${deName(seat.player).toUpperCase()} · ${clock}${strikes}`;
+}
+
+/** Slow, quick, slow. */
+function ease(t: number): number {
+  return t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
 }
 
 function clamp(v: number, lo: number, hi: number): number {

@@ -55,7 +55,7 @@ export interface SeatView {
  *             their clock, so this is usually the one read out next
  *   opponent  what the other contestant is sitting on, for when the table
  *             does change hands
- *   notice    round-wide, belonging to no seat ("ROUND OVER")
+ *   notice    round-wide, belonging to no seat ("FI DE LA RONDA")
  */
 export type QuestionRole = "current" | "next" | "opponent" | "notice";
 
@@ -95,7 +95,7 @@ export interface MatchView {
    * the question in play every time the table moves.
    *
    * A screen that is only entitled to the letter in play gets a single
-   * panel, and a round-wide notice ("ROUND OVER") is also one.
+   * panel, and a round-wide notice ("FI DE LA RONDA") is also one.
    */
   questions: QuestionView[];
 }
@@ -234,7 +234,7 @@ function questionsOf(state: MatchState, show: Redaction): QuestionView[] {
       {
         ...blankQuestion(),
         active: true,
-        prompt: "ROUND OVER",
+        prompt: "FI DE LA RONDA",
         notice: state.result.reason,
       },
     ];
@@ -246,8 +246,8 @@ function questionsOf(state: MatchState, show: Redaction): QuestionView[] {
       {
         ...blankQuestion(),
         active: true,
-        prompt: "NOTHING TO ASK",
-        notice: "This document has no boards.",
+        prompt: "RES PER PREGUNTAR",
+        notice: "Aquest document no té cap donut.",
       },
     ];
   }
@@ -297,12 +297,12 @@ function questionOf(
     const unwritten = !seat.entries.some(isPlayable);
     return {
       ...base,
-      prompt: "NOTHING TO ASK",
+      prompt: "RES PER PREGUNTAR",
       notice: unwritten
-        ? `No clues written for ${seat.player} yet.`
+        ? `${seat.player}: encara no hi ha cap pista escrita.`
         : role === "next" && seat.index >= 0
-          ? `Last letter on ${seat.player}'s donut.`
-          : `${seat.player} has no letters left to play.`,
+          ? `${seat.player}: és l'última lletra del donut.`
+          : `${seat.player}: no queda cap lletra per jugar.`,
     };
   }
 
@@ -320,6 +320,6 @@ function questionOf(
     ...base,
     prompt: worded,
     clue: show.clue ? entry.clue : "",
-    answer: show.answer ? entry.answer || "— no answer recorded —" : "",
+    answer: show.answer ? entry.answer || "— sense resposta escrita —" : "",
   };
 }

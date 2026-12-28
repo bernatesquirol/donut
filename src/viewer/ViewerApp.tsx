@@ -60,23 +60,23 @@ export function ViewerApp() {
   if (!doc) {
     return (
       <div class="screen">
-        <Header title="PUBLISHED VIEW" />
+        <Header title="VISTA PUBLICADA" />
         <div class="card">
           {status === "loading" ? (
-            <p class="muted">Loading…</p>
+            <p class="muted">Carregant…</p>
           ) : status === "no-id" ? (
             <p class="muted">
-              This page shows one published document. Open something in the{" "}
-              <a href={link("/creator")}>creator</a> and publish it, then come
-              back with <code>?id=…</code>
+              Aquesta pàgina mostra un document publicat. Obre'n un al{" "}
+              <a href={link("/creator")}>creador de donuts</a>, publica'l i
+              torna aquí amb <code>?id=…</code>
             </p>
           ) : status === "missing" ? (
             <p class="muted">
-              Nothing published under <code>{id}</code>
+              No hi ha res publicat amb l'identificador <code>{id}</code>
               {version ? (
                 <>
                   {" "}
-                  at version <code>{version}</code>
+                  en la versió <code>{version}</code>
                 </>
               ) : null}
               .
@@ -91,7 +91,7 @@ export function ViewerApp() {
 
   return (
     <div class="screen">
-      <Header title={doc.title || "Untitled"} />
+      <Header title={doc.title || "Sense títol"} />
       <Stage doc={doc} config={config} />
       <p class="muted">
         {doc.boards
@@ -100,18 +100,18 @@ export function ViewerApp() {
             return `${b.player || "?"} ${p.done}/${p.total}`;
           })
           .join(" · ")}{" "}
-        · {timeLimitOf(doc, config.game.timeLimit)}s each · published{" "}
-        {new Date(doc.updatedAt).toLocaleString()}
+        · {timeLimitOf(doc, config.game.timeLimit)} s per concursant · publicat
+        el {new Date(doc.updatedAt).toLocaleString("ca-ES")}
         {version ? (
           <>
             {" "}
-            · version <code>{version}</code>
+            · versió <code>{version}</code>
           </>
         ) : null}
       </p>
       <p class="muted">
-        This page is the board, not the console: rulings are keyed by the host
-        on the <a href={link("/")}>game</a> screen.
+        Aquesta pàgina només mostra els donuts: el presentador els porta des de
+        la pantalla del <a href={link("/donut")}>joc</a>.
       </p>
     </div>
   );
@@ -122,8 +122,8 @@ function Header({ title }: { title: string }) {
     <header class="topbar">
       <h1>{title}</h1>
       <nav>
-        <a href={link("/")}>Game</a>
-        <a href={link("/creator")}>Creator</a>
+        <a href={link("/donut")}>Joc</a>
+        <a href={link("/creator")}>Creador</a>
       </nav>
     </header>
   );

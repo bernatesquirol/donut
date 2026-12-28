@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import {
   groupAnswers,
   leaderboard,
+  publicWinners,
   resultOf,
   scoringWrites,
   votesOf,
@@ -10,6 +11,7 @@ import { useCountdown } from "../show/countdown";
 import { WARN_AT } from "../show/cues";
 import { paths, type Db } from "../show/db";
 import { gamePoints, stageOf, totals } from "../show/stage";
+import { listNames, pointsLabel } from "../show/words";
 import { loadControl, publishStage, saveControl } from "../show/store";
 import { newRuling, turnKey, turnOf, turnSecondsOf } from "../show/turn";
 import {
@@ -30,6 +32,7 @@ import {
 } from "../show/types";
 import {
   DonutControl,
+  DonutKeys,
   QuoteControl,
   SongControl,
   SpellingControl,
@@ -397,7 +400,7 @@ export function Live(props: {
             <div class="open-badge">● OBERTA A LES PANTALLES</div>
           ) : (
             <button class="primary" onClick={props.onOpen}>
-              Obrir aquesta sessió a les pantalles
+              Obre aquesta sessió a les pantalles
             </button>
           )}
         </section>
@@ -440,6 +443,12 @@ export function Live(props: {
             >
               Guanyador
             </li>
+            <li
+              class={control.scene === "publicWinner" ? "here" : ""}
+              onClick={() => go("publicWinner")}
+            >
+              Guanyador del públic
+            </li>
           </ol>
           {control.scene === "winner" && (
             <button
@@ -449,8 +458,23 @@ export function Live(props: {
               }
             >
               {control.winnerRevealed
-                ? "Amagar el guanyador"
-                : "🏆 Revelar el guanyador"}
+                ? "Amaga el guanyador"
+                : "🏆 Revela el guanyador"}
+            </button>
+          )}
+          {control.scene === "publicWinner" && (
+            <button
+              class="primary wide"
+              onClick={() =>
+                update((c) => ({
+                  ...c,
+                  publicWinnerRevealed: !c.publicWinnerRevealed,
+                }))
+              }
+            >
+              {control.publicWinnerRevealed
+                ? "Amaga el guanyador del públic"
+                : "🏆 Revela el guanyador del públic"}
             </button>
           )}
           <button
@@ -458,14 +482,14 @@ export function Live(props: {
             onClick={() => {
               if (
                 confirm(
-                  "Començar el programa de zero? S'esborren totes les puntuacions dels concursants.",
+                  "Vols començar el programa de zero? S'esborren totes les puntuacions dels concursants.",
                 )
               ) {
                 update(() => newControl(show));
               }
             }}
           >
-            Reiniciar el programa
+            Reinicia el programa
           </button>
         </section>
       </aside>
@@ -538,7 +562,14 @@ export function Live(props: {
                 (control.winnerRevealed
                   ? "Guanyador revelat"
                   : "Guanyador (amagat)")}
+              {control.scene === "publicWinner" &&
+                (control.publicWinnerRevealed
+                  ? "Guanyador del públic revelat"
+                  : "Guanyador del públic (amagat)")}
             </div>
+            {control.scene === "publicWinner" && (
+              <p>{publicWinnerNote(publicWinners(players))}</p>
+            )}
             <p class="muted">Tria una prova a l'esquerra per portar-la.</p>
           </section>
         )}
@@ -569,6 +600,7 @@ export function Live(props: {
 
       <aside class="live-right">
         {cueVideos}
+        {now?.type === "donut" && <DonutKeys show={show} />}
         <section class="card">
           <h2>Concursants</h2>
           {[0, 1].map((s) => (
@@ -621,7 +653,10 @@ export function Live(props: {
           </table>
         </section>
         <section class="card">
-          <h2>Públic · {Object.keys(players).length} connectats</h2>
+          <h2>
+            Públic · {Object.keys(players).length}{" "}
+            {Object.keys(players).length === 1 ? "connectat" : "connectats"}
+          </h2>
           <ol class="board">
             {leaderboard(players, 15).map((p) => (
               <li key={p.id}>
@@ -634,6 +669,16 @@ export function Live(props: {
       </aside>
     </div>
   );
+}
+
+/** For the admin's eyes, so a tie can be announced as one. */
+function publicWinnerNote(who: { name: string; points: number }[]): string {
+  if (!who.length) return "Ningú del públic no té punts.";
+  const names = listNames(who.map((p) => p.name));
+  const points = pointsLabel(who[0].points);
+  return who.length === 1
+    ? `Guanya ${names}, amb ${points}.`
+    : `Empat a ${points}: ${names}.`;
 }
 
 /** The contestant's clock, and the one key that runs it. */
@@ -668,16 +713,16 @@ function TurnBar(props: {
         onClick={props.onToggle}
       >
         {running
-          ? "⏸ Parar el temps"
+          ? "⏸ Atura el temps"
           : over
-            ? "↺ Tornar a començar"
+            ? "↺ Torna a començar"
             : turn
-              ? "▶ Continuar"
-              : "▶ Engegar el temps"}{" "}
+              ? "▶ Continua"
+              : "▶ Engega el temps"}{" "}
         <kbd>T</kbd>
       </button>
       {turn && !over && (
-        <button onClick={props.onRestart}>↺ Tornar a començar</button>
+        <button onClick={props.onRestart}>↺ Torna a començar</button>
       )}
       {waiting && <span class="muted">Comença quan algú pica.</span>}
     </div>
@@ -695,7 +740,7 @@ function VerdictButton(props: {
   return (
     <button
       class={`verdict ${props.changed ? "changed" : ""}`}
-      title={props.right ? "Marcar com a dolenta" : "Marcar com a bona"}
+      title={props.right ? "Marca com a dolenta" : "Marca com a bona"}
       disabled={props.disabled}
       onClick={() => props.onChange(!props.right)}
     >
@@ -753,24 +798,24 @@ function AskPanel(props: {
       <div class="row">
         {ask.phase === "open" && (
           <button class="primary" onClick={() => props.onPhase("closed")}>
-            Tancar respostes
+            Tanca les respostes
           </button>
         )}
         {ask.phase === "closed" && (
           <>
-            <button onClick={() => props.onPhase("open")}>Reobrir</button>
+            <button onClick={() => props.onPhase("open")}>Reobre</button>
             <button class="primary" onClick={props.onVotes}>
-              Mostrar què ha respost el públic
+              Mostra què ha respost el públic
             </button>
           </>
         )}
         {ask.phase === "votes" && (
           <button onClick={props.onReveal}>
-            Revelar ara la resposta i donar punts
+            Revela ara la resposta i dona els punts
           </button>
         )}
         <button class="danger" onClick={props.onClear}>
-          {locked ? "Treure de la pantalla" : "Cancel·lar"}
+          {locked ? "Treu de la pantalla" : "Cancel·la"}
         </button>
       </div>
       {ask.phase === "votes" && (
@@ -784,7 +829,7 @@ function AskPanel(props: {
         <div class="row warn-text">
           No s'han pogut desar els punts.
           <button class="sm" onClick={props.onReveal}>
-            Tornar-ho a provar
+            Torna-ho a provar
           </button>
         </div>
       )}
@@ -796,9 +841,9 @@ function AskPanel(props: {
               {ask.kind === "song" && <th>Artista</th>}
               <th>Vots</th>
               {ask.kind !== "quote" && (
-                <th>{ask.kind === "song" ? "Canviar títol" : "Canviar"}</th>
+                <th>{ask.kind === "song" ? "Canvia el títol" : "Canvia"}</th>
               )}
-              {ask.kind === "song" && <th>Canviar artista</th>}
+              {ask.kind === "song" && <th>Canvia l'artista</th>}
             </tr>
           </thead>
           <tbody>

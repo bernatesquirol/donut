@@ -200,6 +200,8 @@ export interface Control {
   askSeq: number;
   /** The winner card: hidden name until the admin reveals it. */
   winnerRevealed: boolean;
+  /** The same for the public's. Absent in a control saved before it existed. */
+  publicWinnerRevealed?: boolean;
   /** The contestant's clock, once started. See turn.ts. */
   turn?: TurnClock | null;
 }
@@ -214,7 +216,8 @@ export interface TurnClock {
   left: number;
 }
 
-export type SceneKind = "lobby" | "game" | "break" | "scores" | "winner";
+export type SceneKind =
+  "lobby" | "game" | "break" | "scores" | "winner" | "publicWinner";
 
 export type GameProgress =
   SpellingProgress | SongProgress | QuoteProgress | DonutProgress;
@@ -345,6 +348,8 @@ export interface Stage {
   /** -1 none yet, 2 a draw. Only meaningful in "winner". */
   winner: number;
   winnerRevealed: boolean;
+  /** Who it is, the screen reads off the public's points. */
+  publicWinnerRevealed: boolean;
   ask: StageAsk | null;
 }
 
@@ -478,6 +483,7 @@ export function newControl(show: Show): Control {
     ask: null,
     askSeq: 0,
     winnerRevealed: false,
+    publicWinnerRevealed: false,
   };
 }
 

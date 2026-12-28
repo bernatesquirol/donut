@@ -51,13 +51,13 @@ export function PasteList({ board, apply }: Props) {
 
   return (
     <div class="card">
-      <h2>Paste a list</h2>
+      <h2>Enganxa una llista</h2>
       <p class="muted">
-        One clue per line, for <b>{board.player || "this contestant"}</b>. A
-        letter in front of it is used if there is one — <code>A - clue</code>,{" "}
-        <code>A. clue</code>, a tab-separated column out of a spreadsheet — and
-        otherwise the lines are read as A, B, C… in order. An answer goes in
-        brackets at the end of the line, or in a column of its own.
+        Una pista per línia, per a <b>{board.player || "aquest concursant"}</b>.
+        Si la línia comença amb una lletra, es fa servir (<code>A - pista</code>
+        , <code>A. pista</code> o una columna d'un full de càlcul); si no, les
+        línies es llegeixen en ordre: A, B, C… La resposta va entre parèntesis
+        al final de la línia o en una columna a part.
       </p>
 
       <textarea
@@ -81,7 +81,7 @@ export function PasteList({ board, apply }: Props) {
                 <span class="paste-clue">{row.clue}</span>
                 <span class="muted">
                   {row.answer}
-                  {row.contains && row.answer ? " · contains" : ""}
+                  {row.contains && row.answer ? " · conté" : ""}
                 </span>
               </div>
             ))}
@@ -90,9 +90,9 @@ export function PasteList({ board, apply }: Props) {
           <p class="muted">
             {summarise(board, rows, "merge")}
             {unanswered > 0 &&
-              ` ${unanswered} with no answer — the host judges those from memory.`}
+              ` Sense resposta: ${unanswered}. El presentador les haurà de jutjar de memòria.`}
             {unknown > 0 &&
-              ` ${unknown} name a letter this board does not have; they go on the end.`}
+              ` Amb una lletra que aquest donut no té: ${unknown}. Aniran al final.`}
           </p>
         </>
       )}
@@ -103,28 +103,28 @@ export function PasteList({ board, apply }: Props) {
           disabled={rows.length === 0}
           onClick={() => run("merge")}
         >
-          Fill in {rows.length || ""} {rows.length === 1 ? "letter" : "letters"}
+          Omple {rows.length || ""} {rows.length === 1 ? "lletra" : "lletres"}
         </button>
 
         {confirming ? (
           <button class="sm danger" onClick={() => run("replace")}>
-            Yes, throw away the {board.entries.length} letters on this board
+            Sí, descarta les {board.entries.length} lletres d'aquest donut
           </button>
         ) : (
           <button
             class="sm"
             disabled={rows.length === 0}
             onClick={() => setConfirming(true)}
-            title="Discard this board and use the pasted list as it stands"
+            title="Descarta aquest donut i fes servir la llista tal com l'has enganxada"
           >
-            Replace the board
+            Substitueix el donut
           </button>
         )}
 
         <span class="grow" />
         {text && (
           <button class="sm" onClick={() => setText("")}>
-            Clear
+            Neteja
           </button>
         )}
       </div>

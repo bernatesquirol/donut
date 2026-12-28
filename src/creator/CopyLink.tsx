@@ -39,7 +39,7 @@ export function CopyLink({ path, label }: Props) {
       <span class="grow" />
       <code class="muted link-url">{href}</code>
       <button class="sm" onClick={copy}>
-        {copied ? "Copied" : "Copy"}
+        {copied ? "Copiat" : "Copia"}
       </button>
     </li>
   );

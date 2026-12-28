@@ -34,14 +34,14 @@ export async function mount(root: HTMLElement): Promise<void> {
   const key = params.get("k") ?? "";
   const wanted = params.get("seat") ?? "";
 
-  const notice = addNotice(root, "Waiting for the host…");
+  const notice = addNotice(root, "Esperant el presentador…");
 
   if (!id || !key) {
     failNotice(
       notice,
-      "This link is incomplete",
-      "A player screen needs ?id=, ?k= and ?seat=. The creator prints the " +
-        "whole link for each contestant once a round is published.",
+      "Aquest enllaç és incomplet",
+      "La pantalla d'un concursant necessita ?id=, ?k= i ?seat=. El creador de " +
+        "donuts mostra l'enllaç sencer de cada concursant.",
     );
     return;
   }
@@ -59,7 +59,7 @@ export async function mount(root: HTMLElement): Promise<void> {
 
   function onChange(): void {
     if (session.error) {
-      failNotice(notice, "Lost the live round", session.error);
+      failNotice(notice, "S'ha perdut la connexió amb la ronda", session.error);
       notice.hidden = false;
       return;
     }
@@ -68,7 +68,7 @@ export async function mount(root: HTMLElement): Promise<void> {
     if (!view) {
       // The room is empty: the host has not opened the console yet, or has
       // finished with this round and taken it down.
-      notice.textContent = "Waiting for the host…";
+      notice.textContent = "Esperant el presentador…";
       notice.hidden = false;
       return;
     }
@@ -80,10 +80,10 @@ export async function mount(root: HTMLElement): Promise<void> {
     if (seat < 0) {
       failNotice(
         notice,
-        "No such contestant in this round",
-        `This link is for "${wanted}", but the round is being played by ` +
-          `${view.seats.map((s) => `"${s.player}"`).join(" and ")}. ` +
-          `Renaming a contestant in the creator invalidates their old link.`,
+        "Aquest concursant no és a la ronda",
+        `Aquest enllaç és per a «${wanted}», però a la ronda hi juguen ` +
+          `${view.seats.map((s) => `«${s.player}»`).join(" i ")}. ` +
+          `Si es canvia el nom d'un concursant, el seu enllaç antic deixa de valer.`,
       );
       notice.hidden = false;
       return;
@@ -92,7 +92,7 @@ export async function mount(root: HTMLElement): Promise<void> {
     notice.hidden = true;
     board.scene.setFocus(seat);
     board.scene.setTitle(session.payload?.title || view.seats[seat].player);
-    board.scene.setHint(transport.kind === "local" ? "LIVE · LOCAL" : "");
+    board.scene.setHint(transport.kind === "local" ? "DIRECTE · LOCAL" : "");
     board.scene.setState(view);
   }
 

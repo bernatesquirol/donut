@@ -33,15 +33,15 @@ function ShareLinks({ doc, hash }: { doc: GameDoc; hash: string }) {
 
   return (
     <div class="card">
-      <h2>Share this round</h2>
+      <h2>Comparteix aquesta ronda</h2>
       <ul class="doc-list">
-        <CopyLink path={play} label="Host it" />
-        <CopyLink path={pinned} label="Host this exact version" />
-        <CopyLink path={view} label="Just look at the board" />
+        <CopyLink path={play} label="Presenta-la" />
+        <CopyLink path={pinned} label="Presenta exactament aquesta versió" />
+        <CopyLink path={view} label="Només mirar els donuts" />
       </ul>
       <p class="muted">
-        The first two open the console, keyboard and all. Editing this document
-        again does not change what they serve until you publish.
+        Els dos primers obren la consola, amb el teclat. Si tornes a editar el
+        document, els enllaços no canvien fins que el publiquis.
       </p>
     </div>
   );
@@ -62,7 +62,7 @@ export function CreatorApp() {
     if (!doc) return;
     const timer = setTimeout(() => {
       storage.save(doc);
-      setSavedAt(new Date().toLocaleTimeString());
+      setSavedAt(new Date().toLocaleTimeString("ca-ES"));
       // The links below point at what was published, and an edit means the
       // draft and the published round have parted ways again.
       setPublishState("");
@@ -72,15 +72,15 @@ export function CreatorApp() {
   }, [doc]);
 
   async function publish(current: GameDoc) {
-    setPublishState("Publishing…");
+    setPublishState("Publicant…");
     setPublishedHash("");
     try {
       const hash = await remote.publish(current);
       setPublishedHash(hash);
       setPublishState(
         remote.enabled
-          ? `Published ${hash}`
-          : `Saved locally as ${hash} (no presign endpoint configured)`,
+          ? `Publicat: ${hash}`
+          : `Desat només aquí com a ${hash} (no hi ha cap servei de signatura configurat)`,
       );
     } catch (err) {
       // Most likely causes: no presign endpoint reachable, the endpoint
@@ -92,16 +92,16 @@ export function CreatorApp() {
   return (
     <div class="screen">
       <header class="topbar">
-        <h1>GAME CREATOR</h1>
+        <h1>CREADOR DE DONUTS</h1>
         <nav>
-          <a href={link("/")}>Game</a>
+          <a href={link("/donut")}>Joc</a>
           {doc && (
             <>
               <a href={link(`/?id=${encodeURIComponent(doc.id)}`)}>
-                Play this document
+                Juga amb aquest document
               </a>
               <a href={link(`/view?id=${encodeURIComponent(doc.id)}`)}>
-                Published view
+                Vista publicada
               </a>
             </>
           )}
@@ -121,15 +121,15 @@ export function CreatorApp() {
                   setPublishState("");
                 }}
               >
-                ← All documents
+                ← Tots els documents
               </button>
               <span class="grow" />
               <span class={publishState ? "muted grow-text" : "muted"}>
                 {publishState ||
-                  (savedAt ? `Saved ${savedAt}` : "Not saved yet")}
+                  (savedAt ? `Desat a les ${savedAt}` : "Encara no s'ha desat")}
               </span>
               <button onClick={() => storage.downloadJson(doc, slugify(doc))}>
-                Export .json
+                Exporta .json
               </button>
               <button
                 onClick={() => {
@@ -138,20 +138,20 @@ export function CreatorApp() {
                 }}
                 title={
                   remote.enabled
-                    ? "Write a new version to the shared store"
-                    : "No presign endpoint configured; publishing stays local"
+                    ? "Escriu una versió nova al magatzem compartit"
+                    : "No hi ha cap servei de signatura configurat: es publica només aquí"
                 }
               >
-                Publish
+                Publica
               </button>
               <button
                 class="primary"
                 onClick={() => {
                   storage.save(doc);
-                  setSavedAt(new Date().toLocaleTimeString());
+                  setSavedAt(new Date().toLocaleTimeString("ca-ES"));
                 }}
               >
-                Save
+                Desa
               </button>
             </div>
           </div>

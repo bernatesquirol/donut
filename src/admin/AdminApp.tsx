@@ -23,10 +23,17 @@ const LAST_KEY = "donut.admin.show";
  * connected follows — nobody needs a different link per episode.
  */
 export function AdminApp() {
-  const db = useMemo(() => createDb(loadConfig()), []);
+  const { db, trial } = useMemo(() => {
+    const config = loadConfig();
+    return { db: createDb(config), trial: config.live.trial };
+  }, []);
   const [shows, setShows] = useState<ShowSummary[]>([]);
   const [current, setCurrent] = useState<Current | null>(null);
-  const [tab, setTab] = useState<"prep" | "live">("prep");
+  const [tab, setTab] = useState<"prep" | "live">(() =>
+    new URLSearchParams(location.search).get("tab") === "live"
+      ? "live"
+      : "prep",
+  );
   const [selected, setSelected] = useState<string>(
     () =>
       new URLSearchParams(location.search).get("show") ??
@@ -50,7 +57,7 @@ export function AdminApp() {
   }, []);
 
   useEffect(() => {
-    if (selected) localStorage.setItem(LAST_KEY, selected);
+    if (selected && !trial) localStorage.setItem(LAST_KEY, selected);
   }, [selected]);
 
   function select(id: string): void {
@@ -75,7 +82,7 @@ export function AdminApp() {
   }
 
   async function remove(): Promise<void> {
-    if (!show || !confirm(`Esborrar la sessió «${show.title}»?`)) return;
+    if (!show || !confirm(`Vols esborrar la sessió «${show.title}»?`)) return;
     const { id } = show;
     setSelected("");
     await draft.settled();
@@ -89,10 +96,13 @@ export function AdminApp() {
     await db.set(paths.current(), { showId: show.id, openedAt: Date.now() });
   }
 
+  const also = trial ? "?live.trial=on" : "";
+  /** Inside the start page, which has its own way of changing game. */
+  const framed = trial && window.self !== window.top;
   const isOpen = !!show && current?.showId === show.id;
 
   return (
-    <div class="admin">
+    <div class={`admin ${framed ? "framed" : ""}`}>
       <header class="admin-top">
         <h1>El Donut · Admin</h1>
         <select
@@ -125,14 +135,18 @@ export function AdminApp() {
           </nav>
         )}
         <span class="grow" />
-        <a href={link("/screen")} target="_blank" rel="noreferrer">
+        <a href={link("/screen" + also)} target="_blank" rel="noreferrer">
           Pantalla gran ↗
         </a>
-        <a href={link("/join")} target="_blank" rel="noreferrer">
+        <a href={link("/join" + also)} target="_blank" rel="noreferrer">
           Públic ↗
         </a>
         <span class="muted">
-          {db.kind === "local" ? "LOCAL (sense Firebase)" : "Firebase"}
+          {trial
+            ? "PROVA"
+            : db.kind === "local"
+              ? "LOCAL (sense Firebase)"
+              : "Firebase"}
         </span>
       </header>
 
@@ -156,14 +170,18 @@ export function AdminApp() {
             <button
               class="sm"
               onClick={() => {
-                if (confirm("Perdràs els canvis que has fet aquí. Continuar?"))
+                if (
+                  confirm(
+                    "Perdràs els canvis que has fet aquí. Vols continuar?",
+                  )
+                )
                   draft.takeTheirs();
               }}
             >
-              Carregar l'altra versió
+              Carrega l'altra versió
             </button>
             <button class="sm" onClick={draft.keepMine}>
-              Quedar-me la meva
+              Queda't la meva
             </button>
           </div>
         </div>
@@ -179,7 +197,7 @@ export function AdminApp() {
           />
           <div class="row danger-zone">
             <button class="sm danger" onClick={() => void remove()}>
-              Esborrar aquesta sessió
+              Esborra aquesta sessió
             </button>
           </div>
         </>

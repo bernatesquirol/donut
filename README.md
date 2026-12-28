@@ -21,11 +21,12 @@ npm run build    # lint + tsc + vite build, exactly what CI runs
 npm run preview  # serve the built site exactly as it will be deployed
 ```
 
-## The four surfaces
+## The surfaces
 
 | URL        | What it is                                  | Built with             |
 | ---------- | ------------------------------------------- | ---------------------- |
-| `/`        | the host's console, full-screen             | PixiJS                 |
+| `/`        | every page, and a trial of every game       | Preact                 |
+| `/donut`   | the host's console, full-screen             | PixiJS                 |
 | `/play`    | one contestant's screen, live               | PixiJS                 |
 | `/creator` | authoring: a clue per letter, save, publish | Preact                 |
 | `/view`    | one published round, from a link            | Preact + PixiJS        |
@@ -35,11 +36,17 @@ npm run preview  # serve the built site exactly as it will be deployed
 
 Each is a dynamic import, so opening the game never downloads the creator.
 
-`/` resolves its round in that order of preference:
+**Trying things out.** `/` has the big screen, a phone and the controls side
+by side with sample questions, one button per game. No session is needed: the
+trial lives in this browser only (`?live.trial=on`), apart from the real
+sessions and from Firebase. For the same reason the QR code on it is the real
+one: a phone that scans it joins the open session, not the trial.
+
+The console resolves its round in that order of preference:
 
 | URL               | Plays                                                     |
 | ----------------- | --------------------------------------------------------- |
-| `/`               | the last document saved in this browser, else the demo    |
+| `/donut`          | the last document saved in this browser, else the demo    |
 | `/?id=<docId>`    | this browser's copy if it has one, else the published one |
 | `/?id=…&v=<hash>` | that exact published version, ignoring any local copy     |
 
@@ -152,7 +159,7 @@ other action.
 
 Everything except `R`. Restarting empties the undo history along with the
 round, so it is the one key with nothing left to take it back, and the one
-key that asks: it stops the clock and puts up a card. `Y` or a tap on the
+key that asks: it stops the clock and puts up a card. `S` (or `Y`) or a tap on the
 `RESTART` button goes through; `N`, Escape, a tap anywhere else, and every
 other key mean no. Deliberately not Enter — Enter is `markCorrect`, the key a
 host presses more than all the others put together, and a dialog that took it
@@ -446,11 +453,11 @@ src/
 you can tune a build you already deployed:
 
 ```
-/?game.timeLimit=30&game.strikes=2&game.showAnswer=off&game.volume=0
+/donut?game.timeLimit=30&game.strikes=2&game.showAnswer=off&game.volume=0
 ```
 
-`theme` says whether each site starts light or dark: `screen` and `admin`
-light, `join` and the `other` ones dark. Every site has a sun or moon button
+`theme` says whether each site starts light or dark: the public's phones
+(`join`) dark, everything else light. Every site has a sun or moon button
 to switch, and that browser remembers it; `?theme.join=light` in a link beats
 both.
 

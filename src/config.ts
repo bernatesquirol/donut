@@ -28,7 +28,7 @@ export const DEFAULT_CONFIG = {
     /** The public's phones. */
     join: "dark",
     /** The host's console, the contestants' screens, the creator, `/view`. */
-    other: "dark",
+    other: "light",
   },
   game: {
     /**
@@ -99,6 +99,11 @@ export const DEFAULT_CONFIG = {
      * two games share one set of rooms.
      */
     root: "donut-rooms",
+    /**
+     * Keep everything in this browser, in a database of its own, even with
+     * Firebase configured. The start page tries the games out with it.
+     */
+    trial: false,
   },
   persistence: {
     /**

@@ -95,8 +95,8 @@ export function Editor({ config, doc, update }: Props) {
     patchBoard((b) => applyRows(b, rows, mode, at));
     setSelected(null);
     setPasted(
-      `Read ${rows.length} ${rows.length === 1 ? "clue" : "clues"} into ` +
-        `${board.player || `player ${seat + 1}`}.`,
+      `${rows.length === 1 ? "S'ha llegit 1 pista" : `S'han llegit ${rows.length} pistes`} per a ` +
+        `${board.player || `Concursant ${seat + 1}`}.`,
     );
   }
 
@@ -123,16 +123,17 @@ export function Editor({ config, doc, update }: Props) {
           }}
         />
         <p class="muted">
-          The real game, rules and all — click a letter to edit it. Open{" "}
-          <b>Play this document</b> above to run a round with the keyboard.
+          És el joc de debò, amb les seves regles: clica una lletra per
+          editar-la. Obre <b>Juga amb aquest document</b>, a dalt, per fer una
+          ronda amb el teclat.
         </p>
       </div>
 
       <div class="card">
-        <h2>Round</h2>
+        <h2>Ronda</h2>
         <div class="row">
           <label class="field grow">
-            <span>Title</span>
+            <span>Títol</span>
             <input
               type="text"
               value={doc.title}
@@ -145,7 +146,7 @@ export function Editor({ config, doc, update }: Props) {
             />
           </label>
           <label class="field">
-            <span>Seconds each</span>
+            <span>Segons per concursant</span>
             <input
               class="num"
               type="number"
@@ -167,12 +168,12 @@ export function Editor({ config, doc, update }: Props) {
           </label>
         </div>
         <p class="muted">
-          id <code>{doc.id}</code>
+          Identificador: <code>{doc.id}</code>
         </p>
       </div>
 
       <div class="card">
-        <h2>Boards</h2>
+        <h2>Donuts</h2>
         <div class="row tabs">
           {doc.boards.map((b, i) => {
             const p = boardProgress(b);
@@ -186,7 +187,7 @@ export function Editor({ config, doc, update }: Props) {
                   setPasted("");
                 }}
               >
-                {b.player || `Player ${i + 1}`}
+                {b.player || `Concursant ${i + 1}`}
                 <span class="muted">
                   {" "}
                   {p.done}/{p.total}
@@ -198,7 +199,7 @@ export function Editor({ config, doc, update }: Props) {
 
         <div class="row" style="margin-top:12px">
           <label class="field grow">
-            <span>Contestant</span>
+            <span>Concursant</span>
             <input
               type="text"
               value={board.player}
@@ -214,18 +215,18 @@ export function Editor({ config, doc, update }: Props) {
 
         <div class="letter-list">
           <div class="letter-head">
-            <span>Letter</span>
-            <span>Clue the host reads</span>
-            <span>Answer</span>
-            <span title="The answer contains the letter instead of starting with it">
-              Contains
+            <span>Lletra</span>
+            <span>Pista que llegeix el presentador</span>
+            <span>Resposta</span>
+            <span title="La resposta conté la lletra en lloc de començar-hi">
+              Conté
             </span>
             <span />
           </div>
 
           {board.entries.length === 0 && (
             <p class="muted">
-              This board has no letters. Add the alphabet to get started.
+              Aquest donut no té cap lletra. Afegeix l'alfabet per començar.
             </p>
           )}
 
@@ -250,9 +251,9 @@ export function Editor({ config, doc, update }: Props) {
                     patchBoard(() => next);
                     setSelected(null);
                     setPasted(
-                      `Read ${count} ${count === 1 ? "clue" : "clues"} into ` +
-                        `${board.player || `player ${seat + 1}`}, starting at ` +
-                        `this row.`,
+                      `${count === 1 ? "S'ha llegit 1 pista" : `S'han llegit ${count} pistes`} per a ` +
+                        `${board.player || `Concursant ${seat + 1}`}, a partir ` +
+                        `d'aquesta fila.`,
                     );
                   },
                 )
@@ -275,7 +276,7 @@ export function Editor({ config, doc, update }: Props) {
               <input
                 type="text"
                 value={entry.clue}
-                placeholder="Leave empty to keep this letter out of play"
+                placeholder="Deixa-la buida perquè la lletra quedi fora de joc"
                 onInput={(e) =>
                   patchEntry(index, {
                     clue: (e.currentTarget as HTMLInputElement).value,
@@ -285,7 +286,7 @@ export function Editor({ config, doc, update }: Props) {
               <input
                 type="text"
                 value={entry.answer}
-                placeholder="answer"
+                placeholder="resposta"
                 onInput={(e) =>
                   patchEntry(index, {
                     answer: (e.currentTarget as HTMLInputElement).value,
@@ -295,7 +296,7 @@ export function Editor({ config, doc, update }: Props) {
               <input
                 type="checkbox"
                 checked={entry.contains}
-                title="Contains the letter instead of starting with it"
+                title="Conté la lletra en lloc de començar-hi"
                 onChange={(e) =>
                   patchEntry(index, {
                     contains: (e.currentTarget as HTMLInputElement).checked,
@@ -304,7 +305,7 @@ export function Editor({ config, doc, update }: Props) {
               />
               <button
                 class="sm danger"
-                title="Remove this letter"
+                title="Treu aquesta lletra"
                 onClick={() => removeEntry(index)}
               >
                 ✕
@@ -316,14 +317,14 @@ export function Editor({ config, doc, update }: Props) {
         {pasted && <p class="muted paste-said">{pasted}</p>}
 
         <div class="row" style="margin-top:12px">
-          <button onClick={addMissing}>Add missing letters</button>
-          <button onClick={addLetter}>Add one letter</button>
+          <button onClick={addMissing}>Afegeix les lletres que falten</button>
+          <button onClick={addLetter}>Afegeix una lletra</button>
           <span class="grow" />
           <span class="muted">
-            {progress.done} of {progress.total} letters are ready to play
+            Lletres a punt per jugar: {progress.done} de {progress.total}
           </span>
           <button class="sm danger" onClick={clearBoard}>
-            Clear board
+            Buida el donut
           </button>
         </div>
       </div>
@@ -369,18 +370,18 @@ function LiveScreens({
 
   return (
     <div class="card">
-      <h2>Live screens</h2>
+      <h2>Pantalles en directe</h2>
       <p class="muted">
-        One screen per contestant, following the host console as it happens:
-        their own donut large, the opponent&rsquo;s beside it, and the clue
-        while the clock runs. Never an answer &mdash; the host&rsquo;s screen is
-        the only one that has them.
+        Una pantalla per a cada concursant, que segueix la consola del
+        presentador en directe: el seu donut en gran, el del rival al costat i
+        la pista mentre corre el temps. Les respostes no hi surten mai: només
+        les té la pantalla del presentador.
       </p>
 
       {unnamed ? (
         <p class="error">
-          Give every contestant a name above first: the name is what their link
-          points at.
+          Primer posa nom a tots els concursants, a dalt: l'enllaç de cadascun
+          depèn del seu nom.
         </p>
       ) : (
         <ul class="doc-list">
@@ -398,25 +399,25 @@ function LiveScreens({
         {confirming ? (
           <>
             <button class="sm danger" onClick={regenerate}>
-              Yes, break the old links
+              Sí, anul·la els enllaços antics
             </button>
             <button class="sm" onClick={() => setConfirming(false)}>
-              Cancel
+              Cancel·la
             </button>
           </>
         ) : (
           <button
             class="sm"
             onClick={() => setConfirming(true)}
-            title="Mint a new room key"
+            title="Crea una clau nova per a la sala"
           >
-            New room key
+            Clau nova per a la sala
           </button>
         )}
         <span class="grow" />
         <span class="muted">
-          The key is the unguessable half of the room name. Renew it to shut out
-          links you have already handed out.
+          La clau és la part secreta del nom de la sala. Renova-la perquè els
+          enllaços que ja has repartit deixin de funcionar.
         </span>
       </div>
     </div>

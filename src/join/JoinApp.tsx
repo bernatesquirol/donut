@@ -33,7 +33,8 @@ function myId(): string {
  * battery or a lost connection gives you back the same name and score.
  */
 export function JoinApp() {
-  const db = useMemo(() => createDb(loadConfig()), []);
+  const config = useMemo(loadConfig, []);
+  const db = useMemo(() => createDb(config), []);
   const pid = useMemo(myId, []);
   const [stage, setStage] = useState<Stage | null>(null);
   const [waiting, setWaiting] = useState(true);
@@ -68,16 +69,24 @@ export function JoinApp() {
     return db.on<Answer>(paths.answer(showId, askId, pid), setMine);
   }, [showId, askId]);
 
-  async function join(): Promise<void> {
-    const clean = name.trim().slice(0, 24);
+  async function join(as = name): Promise<void> {
+    const clean = as.trim().slice(0, 24);
     if (!clean || !showId) return;
-    localStorage.setItem("donut.name", clean);
+    if (as === name) localStorage.setItem("donut.name", clean);
     // An update, not a set: whatever points this id already has stay.
     await db.update(paths.player(showId, pid), {
       name: clean,
       joinedAt: Date.now(),
     });
   }
+
+  // On the start page's trial, a phone stuck on the name form follows nothing
+  // and looks broken. The name is only asked for where joining is the point.
+  const scene = stage?.scene;
+  useEffect(() => {
+    if (config.live.trial && me === null && scene && scene !== "lobby")
+      void join(name.trim() || "Públic");
+  }, [me, scene]);
 
   const banner = !connected && (
     <div class="ph-offline">Sense connexió — reconnectant…</div>
@@ -122,7 +131,7 @@ export function JoinApp() {
           disabled={!name.trim()}
           onClick={() => void join()}
         >
-          Entrar
+          Entra
         </button>
       </div>
     );
@@ -264,7 +273,7 @@ function AskForm(props: {
           <div class="ph-answer">{answerText(ask, mine!)}</div>
           {open ? (
             <button class="ph-link" onClick={() => setEditing(true)}>
-              Canviar-la
+              Canvia-la
             </button>
           ) : (
             <div class="ph-wait">Temps! Esperant el resultat…</div>
@@ -325,7 +334,7 @@ function AskForm(props: {
               })
             }
           >
-            Enviar
+            Envia
           </button>
         </div>
       )}
@@ -334,7 +343,7 @@ function AskForm(props: {
         <CatKeyboard
           value={text}
           onChange={setText}
-          submitLabel="Enviar"
+          submitLabel="Envia"
           onSubmit={() => send({ text: text.trim(), artist: "", option: -1 })}
         />
       )}

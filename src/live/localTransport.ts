@@ -15,7 +15,7 @@ import type { LiveMatch, LiveTransport } from "./types";
 export class LocalTransport implements LiveTransport {
   readonly kind = "local" as const;
   readonly enabled = true;
-  readonly label = "this browser only — no Firebase configured";
+  readonly label = "només en aquest navegador: no hi ha Firebase configurat";
 
   constructor(private prefix = "donut.live.") {}
 

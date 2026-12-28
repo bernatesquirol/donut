@@ -54,10 +54,10 @@ export interface CatalogueEntry {
 function explain(err: unknown): Error {
   if (err instanceof TypeError) {
     return new Error(
-      "The browser could not read the storage response. This is almost " +
-        "always a missing CORS rule on the bucket: presigned URLs work from " +
-        "curl, but a browser needs Access-Control-Allow-Origin on the " +
-        `response to read it. (underlying: ${err.message})`,
+      "El navegador no ha pogut llegir la resposta del magatzem. Gairebé " +
+        "sempre és perquè al «bucket» li falta una regla CORS: el navegador " +
+        "necessita la capçalera Access-Control-Allow-Origin a la resposta. " +
+        `(Error original: ${err.message})`,
     );
   }
   return err instanceof Error ? err : new Error(String(err));
@@ -192,8 +192,8 @@ export class RemoteStore {
   async putAsset(docId: string, key: string, blob: Blob): Promise<void> {
     if (!this.enabled) {
       throw new Error(
-        "Uploads need a presign endpoint: there is nowhere local to put a " +
-          "file this size. Set persistence.presignEndpoint.",
+        "Per pujar fitxers cal un servei de signatura: un fitxer tan gran no es " +
+          "pot desar aquí. Configura persistence.presignEndpoint.",
       );
     }
     try {

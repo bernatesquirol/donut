@@ -498,7 +498,7 @@ export class Match {
       s.running = false;
       s.result = {
         winner: full,
-        reason: `${s.seats[full].player} cleared the donut`,
+        reason: `${s.seats[full].player} ha completat el donut`,
       };
       this.onEvent("over");
       return;
@@ -516,9 +516,9 @@ export class Match {
       leaders.length === 1
         ? {
             winner: leaders[0].i,
-            reason: `${leaders[0].seat.player} wins with ${best}`,
+            reason: `${leaders[0].seat.player} guanya amb ${best}`,
           }
-        : { winner: null, reason: `Level on ${best}` };
+        : { winner: null, reason: `Empat a ${best}` };
     this.onEvent("over");
   }
 

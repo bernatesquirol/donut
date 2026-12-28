@@ -80,7 +80,7 @@ export function ItemsEditor<T extends Item>(props: {
   function remove(item: T, i: number): void {
     // Nothing to lose in a row where nothing required was filled in.
     const blank = missing(schema, item).length === schema.required.length;
-    if (!blank && !confirm(`Esborrar ${props.noun} ${i + 1}?`)) return;
+    if (!blank && !confirm(`Vols esborrar la ${props.noun} ${i + 1}?`)) return;
     props.onChange(items.filter((it) => it.id !== item.id));
   }
 
@@ -118,7 +118,7 @@ export function ItemsEditor<T extends Item>(props: {
                   <div class="acts-grid">
                     <button
                       class="sm"
-                      title="Pujar"
+                      title="Puja"
                       disabled={i === 0}
                       onClick={() => move(i, i - 1)}
                     >
@@ -126,7 +126,7 @@ export function ItemsEditor<T extends Item>(props: {
                     </button>
                     <button
                       class="sm"
-                      title="Baixar"
+                      title="Baixa"
                       disabled={i === items.length - 1}
                       onClick={() => move(i, i + 1)}
                     >
@@ -134,14 +134,14 @@ export function ItemsEditor<T extends Item>(props: {
                     </button>
                     <button
                       class="sm"
-                      title={`Inserir ${props.noun} a sota`}
+                      title={`Insereix una ${props.noun} a sota`}
                       onClick={() => insert(i + 1)}
                     >
                       +
                     </button>
                     <button
                       class="sm danger"
-                      title="Esborrar"
+                      title="Esborra"
                       onClick={() => remove(it, i)}
                     >
                       ✕
@@ -167,7 +167,7 @@ export function ItemsEditor<T extends Item>(props: {
         </tbody>
       </table>
       <button class="sm add-item" onClick={() => insert(items.length)}>
-        + Afegir {props.noun}
+        + Afegeix una {props.noun}
       </button>
     </div>
   );
@@ -327,7 +327,7 @@ function Input(props: CellProps & { onChange: (patch: Patch) => void }) {
               />
               <Text
                 class="muted"
-                placeholder="nota en revelar"
+                placeholder="nota que surt en revelar"
                 value={o.note}
                 onInput={(note) => change(i, { note })}
               />

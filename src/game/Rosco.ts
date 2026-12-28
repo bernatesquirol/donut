@@ -45,6 +45,8 @@ export class Rosco extends Container {
   /** Last clock string pushed into the Text, to avoid re-rasterising it. */
   private shownClock = "";
   private warnAtMs = 15000;
+  /** 1 with the letters in their discs, 0 with only the discs' colours. */
+  private lettering = 1;
 
   /** A letter was clicked. The creator uses this to select one for editing. */
   onPick: (index: number) => void = () => {};
@@ -108,6 +110,18 @@ export class Rosco extends Container {
     this.render();
   }
 
+  /**
+   * How much of the letters is showing. A donut too small to read them says
+   * more as a ring of colours, so they fade out on the way down.
+   */
+  setLettering(amount: number): void {
+    // Stepped, for the same reason as the pulse.
+    const stepped = Math.round(amount * 8) / 8;
+    if (stepped === this.lettering) return;
+    this.lettering = stepped;
+    for (const disc of this.letters) disc.setLettering(stepped);
+  }
+
   /** One frame: the clock readout and the pulse under the active letter. */
   update(deltaMS: number): void {
     this.elapsed += deltaMS / 1000;
@@ -159,7 +173,7 @@ export class Rosco extends Container {
     });
 
     const d = this.diameter;
-    setSize(this.clockText, Math.max(18, d * 0.17));
+    setSize(this.clockText, Math.max(8, d * 0.17));
     this.fitTexts();
 
     this.nameText.position.set(0, -d * 0.145);
@@ -176,6 +190,8 @@ export class Rosco extends Container {
     const room = (this.ringRadius - this.discRadius) * 2 * 0.76;
     shrink(this.nameText, Math.max(10, d * 0.052), room);
     shrink(this.scoreText, Math.max(10, d * 0.05), room);
+    // Already as small as it goes: better gone than written over the ring.
+    this.scoreText.visible = this.scoreText.width <= room + 1;
   }
 
   /** Everything that only changes when the match does. */
@@ -188,11 +204,12 @@ export class Rosco extends Container {
 
     const total = seat.letters.filter((l) => l.inPlay).length;
     const left = total - seat.correct - seat.wrong;
-    this.scoreText.text = `${seat.correct} right · ${seat.wrong} wrong · ${left} left`;
+    this.scoreText.text = `✓ ${seat.correct} · ✗ ${seat.wrong} · ${left === 1 ? "en queda" : "en queden"} ${left}`;
     this.fitTexts();
 
     this.letters.forEach((disc, i) => {
       disc.setRuling(seat.letters[i].ruling, i === seat.index, this.isActive);
+      disc.setLettering(this.lettering);
       if (i !== seat.index) disc.setPulse(0);
     });
 
@@ -260,6 +277,7 @@ class LetterDisc extends Container {
   private selected = false;
   private pulse = 0;
   private size = 0;
+  private lettering = 1;
 
   constructor(view: LetterView, onPick: () => void) {
     super();
@@ -305,6 +323,12 @@ class LetterDisc extends Container {
     this.redraw();
   }
 
+  setLettering(amount: number): void {
+    if (amount === this.lettering) return;
+    this.lettering = amount;
+    this.redraw();
+  }
+
   setPulse(pulse: number): void {
     // Only the disc on the table animates, and only while its donut is live.
     if (!this.onTable || !this.hot) {
@@ -344,6 +368,13 @@ class LetterDisc extends Container {
 
     const g = this.bg.clear();
     g.circle(0, 0, radius).fill({ color: theme[paint.fill], alpha: dim });
+    // Without its letter a ruled disc is all colour, or it would be a pale dot.
+    if (this.lettering < 1 && this.view.inPlay && this.view.ruling !== "open") {
+      g.circle(0, 0, radius).fill({
+        color: theme[paint.border],
+        alpha: 0.85 * (1 - this.lettering),
+      });
+    }
     g.circle(0, 0, radius).stroke({
       width: this.onTable ? Math.max(2, s * 0.16) : Math.max(1, s * 0.09),
       color: this.onTable ? theme.spot : theme[paint.border],
@@ -368,7 +399,7 @@ class LetterDisc extends Container {
     }
 
     this.caption.style.fill = theme[paint.text];
-    this.caption.alpha = this.onTable ? 1 : dim;
+    this.caption.alpha = (this.onTable ? 1 : dim) * this.lettering;
     this.caption.scale.set(scale);
   }
 }

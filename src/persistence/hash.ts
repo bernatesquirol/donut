@@ -16,8 +16,8 @@ export function canHash(): boolean {
 function requireSubtle(): void {
   if (!canHash()) {
     throw new Error(
-      "Cannot hash: crypto.subtle is unavailable because this page " +
-        "is not a secure context. Use https, or localhost, to publish.",
+      "No es pot publicar des d'aquesta adreça perquè la connexió no és " +
+        "segura. Obre la pàgina amb https o des de localhost.",
     );
   }
 }

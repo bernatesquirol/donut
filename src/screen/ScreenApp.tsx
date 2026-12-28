@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { renderSVG } from "uqr";
 import { loadConfig } from "../config";
 import { deviceLink } from "../router";
-import { leaderboard } from "../show/ask";
+import { leaderboard, moves, publicWinners } from "../show/ask";
 import { useCountdown } from "../show/countdown";
 import { createDb, paths, type Db } from "../show/db";
 import { followStage } from "../show/store";
@@ -14,8 +14,12 @@ import {
   type StageAsk,
   type StageGame,
 } from "../show/types";
+import { deName, pointsLabel } from "../show/words";
 import { DonutBoard } from "./DonutBoard";
 import { Fit } from "./Fit";
+
+/** The most names a tie of the public puts on the screen. */
+const MAX_TIED = 12;
 
 /**
  * Route `/screen`: what the room sees, projected behind the stage.
@@ -31,7 +35,7 @@ export function ScreenApp() {
   const db = useMemo(() => createDb(config), []);
   const [stage, setStage] = useState<Stage | null>(null);
   const [players, setPlayers] = useState<Record<string, Player>>({});
-  const [answers, setAnswers] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [arrivals, setArrivals] = useState<{ id: string; name: string }[]>([]);
   const seen = useRef<Set<string> | null>(null);
   const joinUrl = deviceLink("/join");
@@ -51,6 +55,7 @@ export function ScreenApp() {
   useEffect(() => {
     seen.current = null;
     setPlayers({});
+    setAnswers({});
     if (!showId) return;
     return db.on<Record<string, Player>>(paths.players(showId), (v) => {
       const all = v ?? {};
@@ -83,10 +88,12 @@ export function ScreenApp() {
 
   const askId = stage?.ask?.id ?? "";
   useEffect(() => {
-    setAnswers(0);
+    // The last question's answers stay when it leaves the screen: they say who
+    // moved in the leaderboard, until there is another question.
     if (!showId || !askId) return;
+    setAnswers({});
     return db.on<Record<string, Answer>>(paths.answers(showId, askId), (v) =>
-      setAnswers(Object.keys(v ?? {}).length),
+      setAnswers(v ?? {}),
     );
   }, [showId, askId]);
 
@@ -100,7 +107,9 @@ export function ScreenApp() {
   }
 
   const count = Object.keys(players).length;
+  const moved = moves(players, answers);
   const lobby = stage.scene === "lobby";
+  const final = stage.scene === "winner" || stage.scene === "publicWinner";
   const answering = stage.game?.seat ?? -1;
 
   return (
@@ -120,12 +129,20 @@ export function ScreenApp() {
         )}
         {stage.scene === "scores" && <Scores stage={stage} />}
         {stage.scene === "winner" && <Winner stage={stage} />}
+        {stage.scene === "publicWinner" && (
+          <PublicWinner stage={stage} players={players} />
+        )}
         {stage.ask && stage.scene !== "lobby" && (
-          <AskView db={db} ask={stage.ask} answers={answers} stage={stage} />
+          <AskView
+            db={db}
+            ask={stage.ask}
+            answers={Object.keys(answers).length}
+            stage={stage}
+          />
         )}
       </main>
 
-      {!lobby && stage.scene !== "winner" && (
+      {!lobby && !final && (
         <aside class="bs-side">
           <div class="bs-qr" dangerouslySetInnerHTML={{ __html: qr }} />
           <div class="bs-url">{joinUrl.replace(/^https?:\/\//, "")}</div>
@@ -134,6 +151,7 @@ export function ScreenApp() {
             {leaderboard(players, 8).map((p) => (
               <li key={p.id}>
                 <span>{p.name}</span>
+                <Move way={moved.get(p.id)} />
                 <b>{p.points}</b>
               </li>
             ))}
@@ -148,7 +166,7 @@ export function ScreenApp() {
         </aside>
       )}
 
-      {!lobby && stage.scene !== "winner" && (
+      {!lobby && !final && (
         <footer class="bs-players">
           {stage.players.map((p, i) => (
             <div
@@ -169,6 +187,16 @@ export function ScreenApp() {
         </footer>
       )}
     </div>
+  );
+}
+
+/** Up or down in the leaderboard. Empty, it keeps the names lined up. */
+function Move(props: { way?: 1 | -1 }) {
+  const { way } = props;
+  return (
+    <i class={way ? (way > 0 ? "up" : "down") : ""}>
+      {way ? (way > 0 ? "▲" : "▼") : ""}
+    </i>
   );
 }
 
@@ -362,15 +390,13 @@ function AskView(props: {
   // Before the reveal, the same counts with nothing marked as right.
   const v = r ?? ask.votes;
   const turn = props.stage.game?.turn;
-  // Whoever is to answer now: after a song's rebound, not the one who asked.
-  const seat = props.stage.game?.seat ?? -1;
-  const next = props.stage.players[seat >= 0 ? seat : ask.seat]?.name;
   const who = ask.seat >= 0 ? props.stage.players[ask.seat]?.name : "";
   return (
     <div class="bs-ask">
       <Fit class="bs-ask-inner">
         <div class="bs-kicker">
-          👥 PREGUNTA AL PÚBLIC{who ? ` · COMODÍ DE ${who.toUpperCase()}` : ""}
+          👥 PREGUNTA AL PÚBLIC
+          {who ? ` · COMODÍ ${deName(who).toUpperCase()}` : ""}
         </div>
         <div class="bs-heading">{ask.heading}</div>
         {ask.kind !== "song" && (
@@ -427,7 +453,6 @@ function AskView(props: {
         {!r && v && (
           <div class="bs-ask-live">
             {v.total === 1 ? "1 resposta" : `${v.total} respostes`}
-            {next && ` · Què respon ${next}?`}
           </div>
         )}
         {!r && v && turn && <TurnView db={props.db} turn={turn} />}
@@ -490,7 +515,6 @@ function Winner(props: { stage: Stage }) {
   if (!stage.winnerRevealed) {
     return (
       <Fit class="bs-center">
-        <div class="bs-kicker">EL JURAT HA DELIBERAT</div>
         <div class="fit-word bs-huge suspense">I el guanyador és…</div>
       </Fit>
     );
@@ -499,24 +523,7 @@ function Winner(props: { stage: Stage }) {
   const p = stage.players[stage.winner];
   return (
     <>
-      <div class="confetti">
-        {Array.from({ length: 80 }, (_, i) => (
-          <i
-            key={i}
-            style={{
-              left: `${(i * 37) % 100}%`,
-              animationDelay: `${(i * 113) % 3000}ms`,
-              background: [
-                "#2fbfa8",
-                "#ff5c8a",
-                "#e8c547",
-                "#6aa8ff",
-                "var(--text)",
-              ][i % 5],
-            }}
-          />
-        ))}
-      </div>
+      <Confetti />
       <Fit class="bs-center">
         <div class="bs-kicker">{draw ? "" : "🏆 GUANYADOR"}</div>
         <div class="fit-word bs-huge win">{draw ? "EMPAT!" : p?.name}</div>
@@ -526,5 +533,77 @@ function Winner(props: { stage: Stage }) {
         </div>
       </Fit>
     </>
+  );
+}
+
+/** The same card for the public, where any number of people can tie. */
+function PublicWinner(props: {
+  stage: Stage;
+  players: Record<string, Player>;
+}) {
+  if (!props.stage.publicWinnerRevealed) {
+    return (
+      <Fit class="bs-center">
+        <div class="fit-word bs-huge suspense">
+          I el guanyador del públic és…
+        </div>
+      </Fit>
+    );
+  }
+  const who = publicWinners(props.players);
+  if (!who.length) {
+    return (
+      <Fit class="bs-center">
+        <div class="bs-kicker">EL PÚBLIC</div>
+        <div class="fit-word bs-huge">Ningú no ha puntuat</div>
+      </Fit>
+    );
+  }
+  // Names nobody could read from their seat are worth less than a count.
+  const shown = who.length > MAX_TIED ? who.slice(0, MAX_TIED - 1) : who;
+  const more = who.length - shown.length;
+  return (
+    <>
+      <Confetti />
+      <Fit class="bs-center">
+        <div class="bs-kicker">
+          {who.length > 1 ? "🏆 EMPAT DEL PÚBLIC" : "🏆 GUANYADOR DEL PÚBLIC"}
+        </div>
+        {who.length === 1 ? (
+          <div class="fit-word bs-huge win">{who[0].name}</div>
+        ) : (
+          <div class={`bs-tied ${who.length > 4 ? "many" : ""}`}>
+            {shown.map((p) => (
+              <span key={p.id}>{p.name}</span>
+            ))}
+            {more > 0 && <span class="more">i {more} més</span>}
+          </div>
+        )}
+        <div class="bs-sub">{pointsLabel(who[0].points)}</div>
+      </Fit>
+    </>
+  );
+}
+
+function Confetti() {
+  return (
+    <div class="confetti">
+      {Array.from({ length: 80 }, (_, i) => (
+        <i
+          key={i}
+          style={{
+            left: `${(i * 37) % 100}%`,
+            animationDelay: `${(i * 113) % 3000}ms`,
+            background: [
+              "#2fbfa8",
+              "#ff5c8a",
+              "#e8c547",
+              "#6aa8ff",
+              "var(--text)",
+            ][i % 5],
+          }}
+        />
+      ))}
+    </div>
   );
 }

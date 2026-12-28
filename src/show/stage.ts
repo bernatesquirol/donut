@@ -200,6 +200,7 @@ export function stageOf(show: Show, control: Control, rev: number): Stage {
     })),
     winner: t[0] === t[1] ? 2 : t[0] > t[1] ? 0 : 1,
     winnerRevealed: control.winnerRevealed,
+    publicWinnerRevealed: !!control.publicWinnerRevealed,
     ask: ask
       ? {
           id: ask.id,

@@ -10,7 +10,8 @@ import {
 import { fonts, metrics, theme, type Palette } from "../theme";
 
 /**
- * The only keys that mean yes, compared case-insensitively. Everything else
+ * The only keys that mean yes, compared case-insensitively: `S` for "sí",
+ * which is what the card says, and `Y` for hands used to it. Everything else
  * — `N`, Escape, and any other key — means no.
  *
  * Note what is not in here: Enter. That is the whole reason this is spelled
@@ -19,15 +20,15 @@ import { fonts, metrics, theme, type Palette } from "../theme";
  * it as yes would be a dialog that throws the round away the first time
  * someone mis-keys `R` and carries on ruling.
  */
-const YES = ["y"];
+const YES = ["s", "y"];
 
 export interface ConfirmRequest {
   title: string;
   /** What it will cost. Wrapped, so it can be a sentence. */
   detail: string;
-  /** Wording on the destructive button, e.g. "RESTART". */
+  /** Wording on the destructive button, e.g. "reinicia". */
   confirm: string;
-  /** Wording on the safe one, e.g. "KEEP PLAYING". */
+  /** Wording on the safe one, e.g. "continua jugant". */
   cancel: string;
 }
 
@@ -41,8 +42,8 @@ export interface ConfirmRequest {
  * exactly one key goes through here.
  *
  * Cancelling is the default in every direction: `N`, Escape, a tap outside
- * the card, or any key that is not `Y`. Only the two deliberate gestures —
- * `Y`, or a tap on the button that says what will happen — go through.
+ * the card, or any key that is not `S`. Only the two deliberate gestures —
+ * `S`, or a tap on the button that says what will happen — go through.
  *
  * The caller keeps the policy. This asks and reports; stopping the clock
  * first, and doing the thing afterwards, belong to whoever knew it was worth
@@ -100,7 +101,7 @@ export class Confirm extends Container {
     this.settle = settle;
     this.titleText.text = request.title;
     this.detailText.text = request.detail;
-    this.yes.set(`Y   ${request.confirm.toUpperCase()}`);
+    this.yes.set(`S   ${request.confirm.toUpperCase()}`);
     this.no.set(`N   ${request.cancel.toUpperCase()}`);
 
     this.visible = true;
@@ -111,7 +112,7 @@ export class Confirm extends Container {
   /**
    * Offer a key to the card. Every key is consumed while it is up — the
    * caller has already decided the keyboard belongs here — and every key
-   * that is not `Y` means no.
+   * that is not `S` means no.
    */
   handleKey(key: string): void {
     if (!this.open) return;

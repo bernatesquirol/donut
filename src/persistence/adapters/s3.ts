@@ -40,10 +40,13 @@ export class HttpPresignClient implements PresignClient {
         signal: controller.signal,
       });
       if (!res.ok) {
-        throw new Error(`Presign ${op} ${key} → ${res.status}`);
+        throw new Error(
+          `No s'ha pogut signar la petició (${op} ${key}): error ${res.status}`,
+        );
       }
       const data = (await res.json()) as { url?: string };
-      if (!data.url) throw new Error('Presign response missing "url"');
+      if (!data.url)
+        throw new Error("El servei de signatura no ha tornat cap «url».");
       return data.url;
     } finally {
       window.clearTimeout(t);
@@ -100,7 +103,10 @@ export class S3Adapter implements StorageAdapter {
       method: "PUT",
       body: JSON.stringify(index),
     });
-    if (!res.ok) throw new Error(`S3 PUT index → ${res.status}`);
+    if (!res.ok)
+      throw new Error(
+        `El magatzem ha respost amb un error ${res.status} (PUT index).`,
+      );
   }
 
   async get(projectId: string, hash: string): Promise<Snapshot | null> {
@@ -110,7 +116,10 @@ export class S3Adapter implements StorageAdapter {
     );
     const res = await fetch(url);
     if (res.status === 404 || res.status === 403) return null;
-    if (!res.ok) throw new Error(`S3 GET snapshot ${hash} → ${res.status}`);
+    if (!res.ok)
+      throw new Error(
+        `El magatzem ha respost amb un error ${res.status} (GET snapshot ${hash}).`,
+      );
     return (await res.json()) as Snapshot;
   }
 
@@ -128,7 +137,10 @@ export class S3Adapter implements StorageAdapter {
       method: "PUT",
       body: JSON.stringify(snapshot),
     });
-    if (!res.ok) throw new Error(`S3 PUT snapshot ${hash} → ${res.status}`);
+    if (!res.ok)
+      throw new Error(
+        `El magatzem ha respost amb un error ${res.status} (PUT snapshot ${hash}).`,
+      );
     // Record this version in the index (newest-first) so other origins can find it.
     const index = await this.list(projectId);
     await this.writeIndex(projectId, [
@@ -144,7 +156,10 @@ export class S3Adapter implements StorageAdapter {
     );
     const res = await fetch(url);
     if (res.status === 404 || res.status === 403) return [];
-    if (!res.ok) throw new Error(`S3 GET index → ${res.status}`);
+    if (!res.ok)
+      throw new Error(
+        `El magatzem ha respost amb un error ${res.status} (GET index).`,
+      );
     try {
       return (await res.json()) as VersionMeta[];
     } catch {
@@ -159,7 +174,10 @@ export class S3Adapter implements StorageAdapter {
     );
     const res = await fetch(url);
     if (res.status === 404 || res.status === 403) return null;
-    if (!res.ok) throw new Error(`S3 GET object ${name} → ${res.status}`);
+    if (!res.ok)
+      throw new Error(
+        `El magatzem ha respost amb un error ${res.status} (GET object ${name}).`,
+      );
     return await res.text();
   }
 
@@ -173,7 +191,10 @@ export class S3Adapter implements StorageAdapter {
       this.objectKey(projectId, name),
     );
     const res = await fetch(url, { method: "PUT", body: content });
-    if (!res.ok) throw new Error(`S3 PUT object ${name} → ${res.status}`);
+    if (!res.ok)
+      throw new Error(
+        `El magatzem ha respost amb un error ${res.status} (PUT object ${name}).`,
+      );
   }
 
   async getBlob(projectId: string, name: string): Promise<Blob | null> {
@@ -183,7 +204,10 @@ export class S3Adapter implements StorageAdapter {
     );
     const res = await fetch(url);
     if (res.status === 404 || res.status === 403) return null;
-    if (!res.ok) throw new Error(`S3 GET object ${name} → ${res.status}`);
+    if (!res.ok)
+      throw new Error(
+        `El magatzem ha respost amb un error ${res.status} (GET object ${name}).`,
+      );
     return await res.blob();
   }
 
@@ -196,7 +220,10 @@ export class S3Adapter implements StorageAdapter {
     // and the presign endpoint does not sign that header — sending one it had
     // signed differently would be rejected with a 403.
     const res = await fetch(url, { method: "PUT", body: blob });
-    if (!res.ok) throw new Error(`S3 PUT object ${name} → ${res.status}`);
+    if (!res.ok)
+      throw new Error(
+        `El magatzem ha respost amb un error ${res.status} (PUT object ${name}).`,
+      );
   }
 
   async removeObject(projectId: string, name: string): Promise<void> {
@@ -206,7 +233,9 @@ export class S3Adapter implements StorageAdapter {
     );
     const res = await fetch(url, { method: "DELETE" });
     if (!res.ok && res.status !== 404)
-      throw new Error(`S3 DELETE object ${name} → ${res.status}`);
+      throw new Error(
+        `El magatzem ha respost amb un error ${res.status} (DELETE object ${name}).`,
+      );
   }
 
   async remove(projectId: string, hash: string): Promise<void> {
@@ -216,7 +245,9 @@ export class S3Adapter implements StorageAdapter {
     );
     const res = await fetch(url, { method: "DELETE" });
     if (!res.ok && res.status !== 404) {
-      throw new Error(`S3 DELETE snapshot ${hash} → ${res.status}`);
+      throw new Error(
+        `El magatzem ha respost amb un error ${res.status} (DELETE snapshot ${hash}).`,
+      );
     }
     const index = await this.list(projectId);
     await this.writeIndex(

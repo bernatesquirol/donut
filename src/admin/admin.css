@@ -507,6 +507,24 @@ button.dot.wrong {
 button.dot.here {
   outline: 2px solid var(--text);
 }
+.donut-keys dl {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.25;
+}
+.donut-keys dl > div {
+  display: grid;
+  grid-template-columns: 62px 1fr;
+  gap: 8px;
+  align-items: baseline;
+  padding: 2.5px 0;
+}
+.donut-keys kbd {
+  margin: 0;
+}
+.donut-keys dd {
+  margin: 0;
+}
 .donut-ctl .donut-host {
   width: 100%;
   aspect-ratio: 16 / 9;
@@ -665,4 +683,24 @@ ol.board li span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* In the start page: only the game and the scores, and from the left column
+   the button that reveals the winner. */
+.admin.framed .admin-top > :not(.tabs),
+.admin.framed .live-left:not(:has(.primary.wide)),
+.admin.framed .live-left > :first-child,
+.admin.framed .live-left :is(h2, .order, .danger) {
+  display: none;
+}
+.admin.framed .live-left {
+  grid-column: 1 / -1;
+}
+.admin.framed .live {
+  grid-template-columns: minmax(0, 1fr) 250px;
+}
+@media (max-width: 620px) {
+  .admin.framed .live {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

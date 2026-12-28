@@ -52,7 +52,7 @@ export function DocPicker({ remote, onOpen }: Props) {
     try {
       const doc = await remote.fetch(entry.id, entry.hash);
       if (doc) onOpen(doc);
-      else setError(`"${entry.title || entry.id}" could not be read back.`);
+      else setError(`No s'ha pogut llegir «${entry.title || entry.id}».`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -61,13 +61,13 @@ export function DocPicker({ remote, onOpen }: Props) {
   return (
     <>
       <div class="card">
-        <h2>New document</h2>
+        <h2>Document nou</h2>
         <div class="row">
-          <button class="primary" onClick={() => onOpen(newDoc("Untitled"))}>
-            Start a blank document
+          <button class="primary" onClick={() => onOpen(newDoc())}>
+            Comença un document en blanc
           </button>
           <label class="file-button">
-            Import .json
+            Importa .json
             <input
               type="file"
               accept="application/json"
@@ -79,9 +79,9 @@ export function DocPicker({ remote, onOpen }: Props) {
       </div>
 
       <div class="card">
-        <h2>On this machine</h2>
+        <h2>En aquest ordinador</h2>
         {local.length === 0 ? (
-          <p class="muted">Nothing saved here yet.</p>
+          <p class="muted">Encara no hi ha res desat.</p>
         ) : (
           <ul class="doc-list">
             {local.map((entry) => (
@@ -91,7 +91,7 @@ export function DocPicker({ remote, onOpen }: Props) {
                   onClick={() => {
                     const doc = storage.load(entry.id);
                     if (doc) onOpen(doc);
-                    else setError(`"${entry.id}" could not be read.`);
+                    else setError(`No s'ha pogut llegir «${entry.id}».`);
                   }}
                 >
                   {entry.title || entry.id}
@@ -105,7 +105,7 @@ export function DocPicker({ remote, onOpen }: Props) {
                     setRevision((r) => r + 1);
                   }}
                 >
-                  Delete
+                  Esborra
                 </button>
               </li>
             ))}
@@ -114,17 +114,17 @@ export function DocPicker({ remote, onOpen }: Props) {
       </div>
 
       <div class="card">
-        <h2>Published</h2>
+        <h2>Publicats</h2>
         {!remote.enabled ? (
           <p class="muted">
-            No presign endpoint configured, so nothing is shared. Set
-            VITE_PRESIGN_ENDPOINT, or pass
+            No hi ha cap servei de signatura configurat i, per tant, no es
+            comparteix res. Defineix VITE_PRESIGN_ENDPOINT o afegeix a l'adreça
             <code> ?persistence.presignEndpoint=…</code>
           </p>
         ) : published === null ? (
-          <p class="muted">Reading the catalogue…</p>
+          <p class="muted">Llegint el catàleg…</p>
         ) : published.length === 0 ? (
-          <p class="muted">Nothing published yet.</p>
+          <p class="muted">Encara no hi ha res publicat.</p>
         ) : (
           <ul class="doc-list">
             {published.map((entry) => (
@@ -134,7 +134,7 @@ export function DocPicker({ remote, onOpen }: Props) {
                 </button>
                 <span class="grow" />
                 <span class="muted">
-                  {new Date(entry.updatedAt).toLocaleString()}
+                  {new Date(entry.updatedAt).toLocaleString("ca-ES")}
                 </span>
                 <code class="muted">{entry.hash}</code>
               </li>

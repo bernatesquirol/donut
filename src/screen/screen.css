@@ -8,9 +8,18 @@
   grid-template-columns: minmax(0, 1fr) 19vw;
   grid-template-rows: minmax(0, 1fr) auto;
   grid-template-areas: "main side" "foot side";
-  background: radial-gradient(ellipse at 30% 20%, var(--bg-glow) 0%, var(--bg) 70%);
+  background: radial-gradient(
+    ellipse at 30% 20%,
+    var(--bg-glow) 0%,
+    var(--bg) 70%
+  );
   color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
   overflow-wrap: break-word;
 }
 
@@ -41,7 +50,8 @@
   overflow-wrap: anywhere;
 }
 .bs.scene-lobby,
-.bs.scene-winner {
+.bs.scene-winner,
+.bs.scene-publicWinner {
   grid-template-columns: 1fr;
   grid-template-areas: "main" "main";
 }
@@ -158,6 +168,17 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.bs-board li i {
+  width: 2.2vmin;
+  font-style: normal;
+  text-align: center;
+}
+.bs-board li .up {
+  color: var(--accent);
+}
+.bs-board li .down {
+  color: var(--danger);
+}
 .bs-board li b {
   color: var(--gold);
 }
@@ -200,7 +221,9 @@
   border-radius: 1.4vmin;
   background: var(--panel);
   border: 0.3vmin solid var(--line);
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
 }
 .bs-player.on {
   border-color: var(--accent);
@@ -542,7 +565,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(ellipse at 50% 30%, var(--bg-glow) 0%, var(--bg) 75%);
+  background: radial-gradient(
+    ellipse at 50% 30%,
+    var(--bg-glow) 0%,
+    var(--bg) 75%
+  );
   animation: fade 0.3s ease;
 }
 @keyframes fade {
@@ -725,6 +752,28 @@
   color: var(--gold);
   animation: pop 0.8s ease;
   text-shadow: 0 0 4vmin rgba(232, 197, 71, 0.5);
+}
+.bs-tied {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2vmin 6vmin;
+  max-width: 88vw;
+  font-size: 11vmin;
+  font-weight: 900;
+  line-height: 1.1;
+  color: var(--gold);
+  animation: pop 0.8s ease;
+}
+.bs-tied.many {
+  font-size: 7vmin;
+}
+.bs-tied span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.bs-tied .more {
+  color: var(--text);
 }
 .confetti {
   position: absolute;

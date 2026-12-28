@@ -135,6 +135,42 @@ export function scoringWrites(
   return writes;
 }
 
+/**
+ * Who changed places with the points these answers gave: 1 up, -1 down, and
+ * nobody else. Answers carry points only once they are revealed, so before
+ * that nobody has moved.
+ */
+export function moves(
+  players: Record<string, Player>,
+  answers: Record<string, Answer>,
+): Map<string, 1 | -1> {
+  const before = Object.fromEntries(
+    Object.entries(players).map(([id, p]) => [
+      id,
+      { ...p, points: (p.points ?? 0) - (answers[id]?.points ?? 0) },
+    ]),
+  );
+  const was = new Map(
+    leaderboard(before, Infinity).map((p, place) => [p.id, place]),
+  );
+  const moved = new Map<string, 1 | -1>();
+  leaderboard(players, Infinity).forEach((p, place) => {
+    const old = was.get(p.id)!;
+    if (place !== old) moved.set(p.id, place < old ? 1 : -1);
+  });
+  return moved;
+}
+
+/**
+ * Everyone who shares the top score: one, several in a tie, or nobody while
+ * there are no points. Arriving first breaks no tie here.
+ */
+export function publicWinners(players: Record<string, Player> | null) {
+  const all = leaderboard(players, Infinity);
+  const top = all[0]?.points ?? 0;
+  return top > 0 ? all.filter((p) => p.points === top) : [];
+}
+
 export function leaderboard(players: Record<string, Player> | null, n = 10) {
   return Object.entries(players ?? {})
     .map(([id, p]) => ({

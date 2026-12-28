@@ -109,13 +109,13 @@ export function newBoard(player: string, alphabet = ALPHABET): Board {
   };
 }
 
-export function newDoc(title = "Untitled"): GameDoc {
+export function newDoc(title = "Sense títol"): GameDoc {
   return {
     id: shortId("doc"),
     title,
     updatedAt: new Date().toISOString(),
     timeLimit: DEFAULT_TIME_LIMIT,
-    boards: [newBoard("Player 1"), newBoard("Player 2")],
+    boards: [newBoard("Concursant 1"), newBoard("Concursant 2")],
     liveKey: newLiveKey(),
   };
 }
@@ -125,7 +125,7 @@ export function newDoc(title = "Untitled"): GameDoc {
  * — or none — still opens, it just has an empty donut opposite.
  */
 export function boardAt(doc: GameDoc, seat: number): Board {
-  return doc.boards[seat] ?? newBoard(`Player ${seat + 1}`);
+  return doc.boards[seat] ?? newBoard(`Concursant ${seat + 1}`);
 }
 
 /** An entry with no clue cannot be asked, so the game steps over it. */
@@ -155,8 +155,8 @@ export function timeLimitOf(doc: GameDoc, override = 0): number {
 /** How the host should phrase the question for an entry. */
 export function prompt(entry: Entry): string {
   return entry.contains
-    ? `Contains ${entry.letter}`
-    : `Starts with ${entry.letter}`;
+    ? `Conté la ${entry.letter}`
+    : `Comença per ${entry.letter}`;
 }
 
 function normaliseLetter(raw: unknown): string {
@@ -171,7 +171,7 @@ function normaliseLetter(raw: unknown): string {
  */
 export function parseDoc(raw: unknown): GameDoc {
   if (typeof raw !== "object" || raw === null) {
-    throw new Error("Not a game document");
+    throw new Error("Aquest fitxer no és un document d'El Donut.");
   }
   const src = raw as Partial<GameDoc>;
   const boards = Array.isArray(src.boards) ? src.boards : [];
@@ -190,7 +190,7 @@ export function parseDoc(raw: unknown): GameDoc {
     boards: Array.from({ length: Math.max(SEATS, boards.length) }, (_, i) =>
       i < boards.length
         ? parseBoard(boards[i], i)
-        : newBoard(`Player ${i + 1}`),
+        : newBoard(`Concursant ${i + 1}`),
     ),
     // Minted on read for a document written before live screens existed,
     // which is the same as never having shared a room.
@@ -211,7 +211,7 @@ function parseBoard(raw: unknown, seat: number): Board {
     player:
       typeof src.player === "string" && src.player.trim()
         ? src.player
-        : `Player ${seat + 1}`,
+        : `Concursant ${seat + 1}`,
     entries: entries.length ? entries.map(parseEntry) : newBoard("").entries,
   };
 }
@@ -246,10 +246,13 @@ export function slugify(doc: GameDoc): string {
  */
 export function starterDoc(): GameDoc {
   return {
-    ...newDoc("Donut — demo round"),
+    ...newDoc("El Donut — ronda de mostra"),
     timeLimit: DEFAULT_TIME_LIMIT,
     liveKey: newLiveKey(),
-    boards: [board("Player 1", STARTER_A), board("Player 2", STARTER_B)],
+    boards: [
+      board("Concursant 1", STARTER_A),
+      board("Concursant 2", STARTER_B),
+    ],
   };
 }
 
@@ -268,59 +271,76 @@ function board(player: string, rows: Row[]): Board {
 }
 
 const STARTER_A: Row[] = [
-  ["A", "Sour-tasting substance that turns litmus red.", "Acid"],
-  ["B", "The lowest of the adult male singing voices.", "Bass"],
-  ["C", "A young cow.", "Calf"],
-  ["D", "A flat figure with ten sides.", "Decagon"],
-  ["E", "The largest land animal, and it has a trunk.", "Elephant"],
-  ["F", "Device that strains the impurities out of a liquid.", "Filter"],
-  ["G", "The largest of the great apes.", "Gorilla"],
-  ["H", "Frozen rain that falls as hard pellets.", "Hail"],
-  ["I", "Land entirely surrounded by water.", "Island"],
-  ["J", "A written record kept day by day.", "Journal"],
-  ["K", "The set of keys you type on.", "Keyboard"],
-  ["L", "Big cat with a mane, called the king of beasts.", "Lion"],
-  ["M", "Stone the sculptors of Carrara work in.", "Marble"],
-  ["N", "A book-length work of prose fiction.", "Novel"],
-  ["O", "The curved path one body takes around another.", "Orbit"],
-  ["P", "Flightless Antarctic seabird that swims to hunt.", "Penguin"],
-  ["Q", "A group of four musicians playing together.", "Quartet"],
-  ["R", "Arc of colour across the sky after rain.", "Rainbow"],
-  ["S", "The star our planet goes round.", "Sun"],
-  ["T", "The simplest figure you can draw with straight lines.", "Triangle"],
-  ["U", "Mythical horse with a single horn.", "Unicorn"],
-  ["V", "A mountain that erupts.", "Volcano"],
-  ["W", "The largest animal alive, and it lives in the sea.", "Whale"],
-  ["X", "The gas that is one fifth of the air we breathe.", "Oxygen", true],
-  ["Y", "The colour of a lemon.", "Yellow"],
-  ["Z", "African horse in black and white stripes.", "Zebra"],
+  ["A", "Insecte que fa mel.", "Abella"],
+  ["B", "Vehicle de dues rodes que es mou pedalant.", "Bicicleta"],
+  ["C", "Animal del desert amb gepa.", "Camell"],
+  ["D", "Cadascuna de les peces blanques que tenim a la boca.", "Dent"],
+  ["E", "L'animal terrestre més gros, i té trompa.", "Elefant"],
+  ["F", "Estri que separa les impureses d'un líquid.", "Filtre"],
+  ["G", "El més gros dels grans simis.", "Goril·la"],
+  ["H", "Estació més freda de l'any.", "Hivern"],
+  ["I", "Tros de terra envoltat d'aigua.", "Illa"],
+  ["J", "Lloc on es cultiven flors i plantes per gaudir-ne.", "Jardí"],
+  ["K", "Fruita de pell peluda i polpa verda.", "Kiwi"],
+  ["L", "Felí amb cabellera, rei de la selva.", "Lleó"],
+  ["M", "Pedra que esculpien els artistes a Carrara.", "Marbre"],
+  ["N", "Obra llarga de ficció en prosa.", "Novel·la"],
+  ["O", "Camí que segueix un planeta al voltant del Sol.", "Òrbita"],
+  ["P", "Au de l'Antàrtida que no vola, però neda molt bé.", "Pingüí"],
+  ["Q", "Grup de quatre músics.", "Quartet"],
+  ["R", "Aparell que marca les hores.", "Rellotge"],
+  ["S", "Estrella al voltant de la qual gira la Terra.", "Sol"],
+  ["T", "Figura de tres costats.", "Triangle"],
+  ["U", "Cavall mític amb una sola banya.", "Unicorn"],
+  ["V", "Muntanya que treu lava.", "Volcà"],
+  [
+    "W",
+    "Esport aquàtic semblant a l'handbol que es juga en una piscina.",
+    "Waterpolo",
+  ],
+  ["X", "Gas que és una cinquena part de l'aire que respirem.", "Oxigen", true],
+  ["Y", "Estat dels Estats Units amb el parc de Yellowstone.", "Wyoming", true],
+  ["Z", "Animal africà de ratlles blanques i negres.", "Zebra"],
 ];
 
 const STARTER_B: Row[] = [
-  ["A", "The continent the Sahara lies in.", "Africa"],
-  ["B", "Instrument that measures atmospheric pressure.", "Barometer"],
-  ["C", "A sailor's map of the coast and the depths.", "Chart"],
-  ["D", "A long spell without rain, damaging to crops.", "Drought"],
-  ["E", "The circle around the middle of the globe.", "Equator"],
-  ["F", "The thigh bone, longest in the human body.", "Femur"],
-  ["G", "A river of ice moving slowly downhill.", "Glacier"],
-  ["H", "Half a sphere — the north or the south of the globe.", "Hemisphere"],
-  ["I", "Water gone solid.", "Ice"],
-  ["J", "The largest planet in the solar system.", "Jupiter"],
-  ["K", "A thousand metres.", "Kilometre"],
-  ["L", "A tower whose lamp warns ships off the rocks.", "Lighthouse"],
-  ["M", "A picture assembled out of small coloured tiles.", "Mosaic"],
-  ["N", "The direction opposite south.", "North"],
-  ["O", "Sea creature with eight arms.", "Octopus"],
-  ["P", "A closed flat figure made of straight sides.", "Polygon"],
-  ["Q", "A pit where stone is cut out of the ground.", "Quarry"],
-  ["R", "Ridge of coral just under the surface of the sea.", "Reef"],
-  ["S", "Frozen rain that falls soft and settles white.", "Snow"],
-  ["T", "Giant sea wave set off by an earthquake.", "Tsunami"],
-  ["U", "Everything there is, taken together.", "Universe"],
-  ["V", "The second planet out from the sun.", "Venus"],
-  ["W", "The direction the sun sets in.", "West"],
-  ["X", "A poison made by a living organism.", "Toxin", true],
-  ["Y", "Twelve months.", "Year"],
-  ["Z", "The point of the sky directly overhead.", "Zenith"],
+  ["A", "Continent on hi ha el desert del Sàhara.", "Àfrica"],
+  ["B", "Instrument que mesura la pressió de l'aire.", "Baròmetre"],
+  ["C", "Animal que porta la casa a l'esquena i treu banya.", "Cargol"],
+  ["D", "Dia que ve després de dilluns.", "Dimarts"],
+  ["E", "Línia imaginària que parteix la Terra en dos hemisferis.", "Equador"],
+  ["F", "L'os més llarg del cos humà.", "Fèmur"],
+  ["G", "Riu de gel que baixa molt a poc a poc.", "Glacera"],
+  [
+    "H",
+    "Aeronau que s'enlaira en vertical amb grans pales giratòries.",
+    "Helicòpter",
+  ],
+  ["I", "País europeu en forma de bota.", "Itàlia"],
+  ["J", "El planeta més gros del sistema solar.", "Júpiter"],
+  ["K", "Salsa de tomàquet que es posa a les patates fregides.", "Ketchup"],
+  ["L", "Satèl·lit natural de la Terra.", "Lluna"],
+  ["M", "Imatge feta de moltes peces petites de colors.", "Mosaic"],
+  ["N", "Punt cardinal oposat al sud.", "Nord"],
+  ["O", "Líquid que s'obté de les olives.", "Oli"],
+  ["P", "Figura plana i tancada de costats rectes.", "Polígon"],
+  [
+    "Q",
+    "Ciència que estudia les substàncies i les seves reaccions.",
+    "Química",
+  ],
+  ["R", "Embarcació plana feta de troncs lligats.", "Rai"],
+  ["S", "Condiment blanc que s'extreu del mar.", "Sal"],
+  ["T", "Onada gegant provocada per un terratrèmol.", "Tsunami"],
+  ["U", "Tot el que existeix.", "Univers"],
+  ["V", "Segon planeta més proper al Sol.", "Venus"],
+  ["W", "Aiguardent escocès que envelleix en botes.", "Whisky"],
+  ["X", "Vehicle amb conductor que es lloga per a un trajecte.", "Taxi", true],
+  [
+    "Y",
+    "Ciutat dels gratacels i de l'Estàtua de la Llibertat.",
+    "Nova York",
+    true,
+  ],
+  ["Z", "Nombre que no val res.", "Zero"],
 ];

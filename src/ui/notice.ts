@@ -32,11 +32,11 @@ export function failNotice(
 
   const links = document.createElement("span");
   const game = document.createElement("a");
-  game.href = link("/");
-  game.textContent = "the host console";
+  game.href = link("/donut");
+  game.textContent = "la consola del presentador";
   const creator = document.createElement("a");
   creator.href = link("/creator");
-  creator.textContent = "the creator";
+  creator.textContent = "el creador de donuts";
   links.append(game, document.createTextNode("  ·  "), creator);
 
   el.append(title, body, links);

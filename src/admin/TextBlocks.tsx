@@ -38,13 +38,13 @@ export function TextBlocks(props: {
                 )
               }
             >
-              {place === "intro" ? "↓ Passar al final" : "↑ Passar al principi"}
+              {place === "intro" ? "↓ Passa al final" : "↑ Passa al principi"}
             </button>
             <button
               class="sm danger"
-              title="Esborrar el text"
+              title="Esborra el text"
               onClick={() => {
-                if (!block.text.trim() || confirm("Esborrar aquest text?"))
+                if (!block.text.trim() || confirm("Vols esborrar aquest text?"))
                   set(texts.filter((t) => t.id !== block.id));
               }}
             >

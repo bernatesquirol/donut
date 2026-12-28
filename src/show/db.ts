@@ -57,7 +57,11 @@ let shared: Db | null = null;
 export function createDb(config: AppConfig): Db {
   if (shared) return shared;
   const fb = config.live.firebase;
-  shared = firebaseConfigured(fb) ? new FirebaseDb(fb) : new LocalDb();
+  shared = config.live.trial
+    ? new LocalDb("donut.trial")
+    : firebaseConfigured(fb)
+      ? new FirebaseDb(fb)
+      : new LocalDb("donut.db");
   return shared;
 }
 
@@ -175,8 +179,6 @@ class FirebaseDb implements Db {
 
 // --- one browser ------------------------------------------------------------
 
-const LOCAL_KEY = "donut.db";
-
 class LocalDb implements Db {
   readonly kind = "local" as const;
   private listeners = new Set<{
@@ -185,22 +187,23 @@ class LocalDb implements Db {
     last: string;
   }>();
 
-  constructor() {
+  /** `key` is where in localStorage it lives. */
+  constructor(private key: string) {
     window.addEventListener("storage", (e) => {
-      if (e.key === null || e.key === LOCAL_KEY) this.notify();
+      if (e.key === null || e.key === this.key) this.notify();
     });
   }
 
   private read(): Record<string, unknown> {
     try {
-      return JSON.parse(localStorage.getItem(LOCAL_KEY) ?? "{}") ?? {};
+      return JSON.parse(localStorage.getItem(this.key) ?? "{}") ?? {};
     } catch {
       return {};
     }
   }
 
   private write(tree: Record<string, unknown>): void {
-    localStorage.setItem(LOCAL_KEY, JSON.stringify(tree));
+    localStorage.setItem(this.key, JSON.stringify(tree));
     // `storage` only fires in the other tabs.
     this.notify();
   }

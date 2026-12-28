@@ -10,6 +10,7 @@ import type { LiveTransport } from "./types";
  * branching on it.
  */
 export function createTransport(config: AppConfig): LiveTransport {
+  if (config.live.trial) return new LocalTransport("donut.trial.live.");
   const fb = config.live.firebase;
   return firebaseConfigured(fb)
     ? new FirebaseTransport(fb, config.live.root)

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { loadConfig } from "../config";
+import { loadConfig, type AppConfig } from "../config";
 import { startConsole, type ConsoleHandle } from "../game/console";
+import { guideRows } from "../game/controls";
 import type { Match } from "../game/match";
 import { WARN_AT, type CuePlayer } from "../show/cues";
 import { SongPlayer, soundOf, type SoundState } from "../show/song";
@@ -131,7 +132,7 @@ export function SpellingControl(props: Common<SpellingGame, SpellingProgress>) {
     return (
       <div class="ctl">
         <div class="ctl-big">Fi del Picalletres</div>
-        <button onClick={() => go(-1)}>← Tornar a l'última paraula</button>
+        <button onClick={() => go(-1)}>← Torna a l'última paraula</button>
       </div>
     );
   }
@@ -158,11 +159,11 @@ export function SpellingControl(props: Common<SpellingGame, SpellingProgress>) {
         <button class="bad" onClick={() => mark("wrong")}>
           ✗ Incorrecte <kbd>⌫</kbd>
         </button>
-        <button onClick={() => mark("open")}>Desmarcar</button>
+        <button onClick={() => mark("open")}>Desmarca</button>
         <button
           onClick={() => setProgress((q) => ({ ...q, revealed: !q.revealed }))}
         >
-          {p.revealed ? "Amagar paraula" : "Mostrar paraula"} <kbd>V</kbd>
+          {p.revealed ? "Amaga la paraula" : "Mostra la paraula"} <kbd>V</kbd>
         </button>
       </div>
       <div class="row">
@@ -334,7 +335,7 @@ export function SongControl(props: Common<SongGame, SongProgress>) {
       <div class="ctl">
         <div key="video" class="song-video" ref={video} hidden />
         <div class="ctl-big">Fi d'Endevina la cançó</div>
-        <button onClick={() => go(-1)}>← Tornar a l'última cançó</button>
+        <button onClick={() => go(-1)}>← Torna a l'última cançó</button>
       </div>
     );
   }
@@ -380,10 +381,10 @@ export function SongControl(props: Common<SongGame, SongProgress>) {
           +3 s
         </button>
         <button disabled={!ready} onClick={() => player.current?.more(0)}>
-          ▶ Continuar
+          ▶ Continua
         </button>
         <button disabled={!ready} onClick={() => player.current?.stop()}>
-          ■ Parar
+          ■ Atura
         </button>
         <span class={p.playing ? "live-dot on" : "live-dot"}>
           {p.playing ? "SONANT" : ""}
@@ -403,12 +404,14 @@ export function SongControl(props: Common<SongGame, SongProgress>) {
         ))}
       </div>
       <div class="ctl-state">
-        {p.buzzed >= 0 ? `Respon ${show.players[p.buzzed]}` : "Ningú ha picat"}
+        {p.buzzed >= 0
+          ? `Respon ${show.players[p.buzzed]}`
+          : "Ningú no ha picat"}
         {p.failed.length > 0 &&
           ` · ha fallat ${p.failed.map((s) => show.players[s]).join(", ")}`}
         {result &&
           (result.seat < 0
-            ? " · ningú l'ha encertat"
+            ? " · ningú no l'ha encertat"
             : ` · ${result.title ? "títol" : ""}${result.artist ? " + artista" : ""}`)}
       </div>
       <div class="row">
@@ -429,11 +432,11 @@ export function SongControl(props: Common<SongGame, SongProgress>) {
         <button class="bad" disabled={p.buzzed < 0} onClick={wrong}>
           ✗ Falla (rebot)
         </button>
-        <button onClick={nobody}>Ningú · revelar</button>
+        <button onClick={nobody}>Ningú · revela</button>
         <button
           onClick={() => setProgress((q) => ({ ...q, revealed: !q.revealed }))}
         >
-          {p.revealed ? "Amagar" : "Revelar"}
+          {p.revealed ? "Amaga" : "Revela"}
         </button>
       </div>
       <div class="row">
@@ -523,7 +526,7 @@ export function QuoteControl(props: Common<QuoteGame, QuoteProgress>) {
     return (
       <div class="ctl">
         <div class="ctl-big">Fi de Qui ho ha dit?</div>
-        <button onClick={() => go(-1)}>← Tornar a l'última frase</button>
+        <button onClick={() => go(-1)}>← Torna a l'última frase</button>
       </div>
     );
   }
@@ -558,7 +561,7 @@ export function QuoteControl(props: Common<QuoteGame, QuoteProgress>) {
           : `Ha triat ${item.options[chosen]?.label} — ${chosen === item.correct ? "✓ correcte" : "✗ incorrecte"}`}
       </div>
       <div class="row">
-        <button onClick={() => choose(-1)}>Desfer</button>
+        <button onClick={() => choose(-1)}>Desfés</button>
         <button onClick={() => go(-1)} disabled={p.index === 0}>
           ← Anterior
         </button>
@@ -629,10 +632,7 @@ export function DonutControl(
 
   useEffect(() => {
     let disposed = false;
-    const config = loadConfig();
-    // The script's rule unless the show says otherwise: a wrong answer costs
-    // the letter, not the turn.
-    config.game.strikes = show.settings.donutWrongHandsOver ? 1 : 1000;
+    const config = donutConfig(show);
     const doc = {
       ...game.doc,
       title: game.title || game.doc.title,
@@ -642,7 +642,7 @@ export function DonutControl(
     void startConsole(host.current!, {
       config,
       doc,
-      intro: "EL DONUT · CLICA O PREM QUALSEVOL TECLA PER COMENÇAR",
+      keyCard: false,
       onEvent: (event) => {
         const m = handle.current?.game.match;
         if (!m) return;
@@ -718,14 +718,46 @@ export function DonutControl(
       <div class="donut-host" ref={host} />
       <div class="row">
         <button class="wild" disabled={props.asking} onClick={askRoom}>
-          👥 Parar el temps i preguntar al públic
+          👥 Atura el temps i pregunta al públic
         </button>
         <span class="muted">
           Punts del Donut: {show.players[0]} {props.progress.correct[0]} ·{" "}
-          {show.players[1]} {props.progress.correct[1]} · tecles: H per a la
-          llista
+          {show.players[1]} {props.progress.correct[1]}
         </span>
       </div>
     </div>
+  );
+}
+
+/**
+ * The script's rule unless the show says otherwise: a wrong answer costs the
+ * letter, not the turn.
+ */
+function donutConfig(show: Show): AppConfig {
+  const config = loadConfig();
+  config.game.strikes = show.settings.donutWrongHandsOver ? 1 : 1000;
+  return config;
+}
+
+/** The console's keys, beside it: off the table the console itself reads. */
+export function DonutKeys(props: { show: Show }) {
+  // `H` opens the card this list replaces.
+  const keys = guideRows(donutConfig(props.show)).filter(
+    (k) => k.label !== "H",
+  );
+  return (
+    <section class="card donut-keys">
+      <h2>Tecles</h2>
+      <dl>
+        {keys.map((k) => (
+          <div key={k.label}>
+            <dt>
+              <kbd>{k.label}</kbd>
+            </dt>
+            <dd>{k.description}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

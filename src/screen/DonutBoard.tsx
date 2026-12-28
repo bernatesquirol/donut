@@ -6,8 +6,8 @@ import { createTransport } from "../live/transport";
 
 /**
  * Both donuts, live, the way `/play` draws them — following the room the
- * admin's console publishes to. Equal size: the big screen belongs to
- * neither contestant.
+ * admin's console publishes to. The big one is whoever is playing, and it
+ * changes hands with the turn; once the round is over they are equal again.
  */
 export function DonutBoard(props: {
   config: AppConfig;
@@ -30,7 +30,6 @@ export function DonutBoard(props: {
         createTransport(props.config),
         props.room,
       );
-      board.scene.setFocus(null);
       board.onFrame = () => {
         if (session.joined) board.scene.setClocks(session.clocks());
       };
@@ -39,6 +38,8 @@ export function DonutBoard(props: {
         if (!view) return;
         board.scene.setTitle(props.title);
         board.scene.setHint("");
+        // Before the state, so the first board drawn is already the right size.
+        board.scene.setSpotlight(view.result ? null : view.turn);
         board.scene.setState(view);
       });
       cleanup = () => {

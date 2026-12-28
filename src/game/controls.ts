@@ -60,62 +60,62 @@ export interface Binding {
 export const BINDINGS: Binding[] = [
   {
     keys: [" "],
-    label: "SPACE",
-    description: "start or pause the clock",
+    label: "ESPAI",
+    description: "engega o atura el temps",
     run: ({ match }) => match.toggleClock(),
   },
   {
     keys: ["Enter"],
     label: "ENTER",
-    description: "right — scores, and the clock keeps running",
+    description: "encert: suma i el temps continua",
     run: ({ match }) => match.markCorrect(),
   },
   {
     keys: ["Backspace"],
-    label: "BACKSPACE",
-    description: "wrong — scores, stops the clock, hands over",
+    label: "RETROCÉS",
+    description: "error: atura el temps i passa el torn",
     describe: ({ game }) =>
       game.strikes >= 100
-        ? "wrong — scores, and the turn carries on"
+        ? "error: el torn continua"
         : game.strikes > 1
-          ? `wrong — scores; ${game.strikes} in one turn hands over`
-          : "wrong — scores, stops the clock, hands over",
+          ? `error: ${game.strikes} en un mateix torn el passen`
+          : "error: atura el temps i passa el torn",
     run: ({ match }) => match.markWrong(),
   },
   {
     keys: ["p"],
     label: "P",
-    description: "pass — hands over, and the letter comes back",
+    description: "passa: canvia el torn i la lletra tornarà a sortir",
     run: ({ match }) => match.pass(),
   },
   {
     keys: ["Tab"],
     label: "TAB",
-    description: "change contestant, pausing the clock",
+    description: "canvia de concursant i atura el temps",
     run: ({ match }) => match.switchSeat(),
   },
   {
     keys: ["ArrowRight"],
     label: "→",
-    description: "next letter, without ruling this one",
+    description: "lletra següent, sense puntuar",
     run: ({ match }) => match.step(1),
   },
   {
     keys: ["ArrowLeft"],
     label: "←",
-    description: "previous letter, without ruling this one",
+    description: "lletra anterior, sense puntuar",
     run: ({ match }) => match.step(-1),
   },
   {
     keys: ["z"],
     label: "Z",
-    description: "undo — including a hand-over or a clock that ran out",
+    description: "desfés, també un canvi de torn o el temps esgotat",
     run: ({ match }) => match.undo(),
   },
   {
     keys: ["o"],
     label: "O",
-    description: "reopen this letter, as if it had never been asked",
+    description: "reobre la lletra, com si no hagués sortit",
     run: ({ match }) => match.reopen(),
   },
   // Adjusting a clock by hand: the two keys at the left-hand end of the
@@ -128,53 +128,53 @@ export const BINDINGS: Binding[] = [
   {
     keys: ["1"],
     label: "1",
-    description: "add time to the left contestant's clock",
-    describe: ({ game }) => `left contestant +${game.timeStep}s`,
+    description: "suma temps al concursant de l'esquerra",
+    describe: ({ game }) => `+${game.timeStep}\u00a0s a l'esquerra`,
     run: ({ match, config }) => match.addTime(0, config.game.timeStep * 1000),
   },
   {
     keys: ["2"],
     label: "2",
-    description: "take time off the left contestant's clock",
-    describe: ({ game }) => `left contestant -${game.timeStep}s`,
+    description: "resta temps al concursant de l'esquerra",
+    describe: ({ game }) => `−${game.timeStep}\u00a0s a l'esquerra`,
     run: ({ match, config }) => match.addTime(0, -config.game.timeStep * 1000),
   },
   {
     keys: ["9"],
     label: "9",
-    description: "take time off the right contestant's clock",
-    describe: ({ game }) => `right contestant -${game.timeStep}s`,
+    description: "resta temps al concursant de la dreta",
+    describe: ({ game }) => `−${game.timeStep}\u00a0s a la dreta`,
     run: ({ match, config }) => match.addTime(1, -config.game.timeStep * 1000),
   },
   {
     keys: ["0"],
     label: "0",
-    description: "add time to the right contestant's clock",
-    describe: ({ game }) => `right contestant +${game.timeStep}s`,
+    description: "suma temps al concursant de la dreta",
+    describe: ({ game }) => `+${game.timeStep}\u00a0s a la dreta`,
     run: ({ match, config }) => match.addTime(1, config.game.timeStep * 1000),
   },
   {
     keys: ["a"],
     label: "A",
-    description: "show or hide the answer",
+    description: "mostra o amaga la resposta",
     run: (host) => host.toggleAnswer(),
   },
   {
     keys: ["m"],
     label: "M",
-    description: "mute or unmute the cues",
+    description: "activa o desactiva el so",
     run: (host) => host.toggleMute(),
   },
   {
     keys: ["r"],
     label: "R",
-    description: "restart the round from the top — asks first",
+    description: "reinicia la ronda (abans ho pregunta)",
     run: (host) => host.confirmReset(),
   },
   {
     keys: ["h", "?"],
     label: "H",
-    description: "this list",
+    description: "aquesta llista",
     run: (host) => host.showGuide(),
   },
 ];

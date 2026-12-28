@@ -55,7 +55,7 @@ export class VersionedRepo {
   // project prefix. The counterpart to loadObject.
   async saveObject(name: string, content: string): Promise<void> {
     if (!this.adapter.putObject)
-      throw new Error("putObject not supported by this adapter");
+      throw new Error("Aquest magatzem no admet desar objectes.");
     await this.adapter.putObject(this.projectId, name, content);
   }
 
@@ -75,7 +75,7 @@ export class VersionedRepo {
   // Write a raw, non-versioned binary object under the current project prefix.
   async saveBlob(name: string, blob: Blob): Promise<void> {
     if (!this.adapter.putBlob)
-      throw new Error("putBlob not supported by this adapter");
+      throw new Error("Aquest magatzem no admet desar fitxers.");
     await this.adapter.putBlob(this.projectId, name, blob);
   }
 

@@ -43,7 +43,7 @@ export interface ObjectSchema {
 }
 
 export interface ProvaSchema {
-  /** "paraula", for the buttons: "+ Afegir paraula". */
+  /** "paraula", for the buttons: "+ Afegeix una paraula". */
   noun: string;
   settings: ObjectSchema;
   item: ObjectSchema;

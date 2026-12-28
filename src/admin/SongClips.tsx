@@ -91,7 +91,7 @@ export function SongClips(props: {
       {props.bulk && (
         <div class="row">
           <label class="file-button">
-            Carregar àudios (tots alhora)
+            Carrega els àudios (tots alhora)
             <input
               type="file"
               accept="audio/*"
@@ -103,7 +103,7 @@ export function SongClips(props: {
       )}
       <p class="muted">
         Només sona l'ordinador de l'admin. Els enllaços de YouTube es desen amb
-        la sessió; els fitxers es queden en aquest navegador i, si canvieu
+        la sessió; els fitxers es queden en aquest navegador i, si canvies
         d'ordinador, s'han de tornar a carregar. Si hi ha totes dues coses, sona
         el fitxer. Prova cada enllaç abans del programa: YouTube hi pot posar
         anuncis, i alguns vídeos no deixen sonar fora de la seva web.
@@ -118,7 +118,7 @@ export function SongClips(props: {
           <div class="song-sound">
             {(file || link) && (
               <button class="sm" onClick={() => void attempt(song)}>
-                {on ? "■ Parar" : `▶ Provar ${song.seconds || ""} s`}
+                {on ? "■ Atura" : `▶ Prova ${song.seconds || ""} s`}
               </button>
             )}
             {file ? (
@@ -126,7 +126,7 @@ export function SongClips(props: {
                 ♪ {file.slice(0, 14)}{" "}
                 <button
                   class="sm"
-                  title="Treure el fitxer"
+                  title="Treu el fitxer"
                   onClick={() => void drop(song.id)}
                 >
                   ✕

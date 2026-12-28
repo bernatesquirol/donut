@@ -2,9 +2,11 @@ import { normalisePath, startRouter, type Route } from "./router";
 import { startTheme } from "./themeSwitch";
 
 /**
- * Four surfaces, four bundles:
+ * One bundle per surface:
  *
- *   /         the host's console (pixi): the keyboard, the clock, the answers
+ *   /         every page, and a trial of every game that needs no session
+ *   /donut    the host's console (pixi): the keyboard, the clock, the answers;
+ *             also /?id=, the links the creator gives
  *   /creator  authoring (preact), writes documents
  *   /view     a published document (preact chrome around the same pixi scene)
  *   /play     one contestant's screen, following the host's live room
@@ -42,8 +44,11 @@ const routes: Route[] = [
   },
 ];
 
-const game: Route = { path: "/", load: () => import("./game/mount") };
+const game: Route = { path: "/donut", load: () => import("./game/mount") };
+const start: Route = { path: "/", load: () => import("./start/mount") };
+routes.push(game);
 
 startTheme(normalisePath(window.location.pathname));
 const root = document.getElementById("app")!;
-startRouter(root, routes, game);
+const round = new URLSearchParams(window.location.search).has("id");
+void startRouter(root, routes, round ? game : start);

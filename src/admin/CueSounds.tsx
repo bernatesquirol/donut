@@ -45,7 +45,7 @@ export function CuesEditor(props: {
                   {label}{" "}
                   <button
                     class="sm"
-                    title="El que sona si no n'hi poses cap altre"
+                    title="El que sona si no n'hi poses cap"
                     onClick={() => builtIn.play(id)}
                   >
                     ▶ Per defecte
