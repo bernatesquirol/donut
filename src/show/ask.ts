@@ -1,6 +1,13 @@
 import { paths } from "./db";
 import { answerKey, autoVerdict, verdict } from "./judge";
-import type { Answer, AskResult, Player, PublicAsk, Show } from "./types";
+import type {
+  Answer,
+  AskResult,
+  AskVotes,
+  Player,
+  PublicAsk,
+  Show,
+} from "./types";
 
 /**
  * A question put to the public, from the admin's side: grouping what came
@@ -51,15 +58,37 @@ export function groupAnswers(
   return [...groups.values()].sort((x, y) => y.count - x.count);
 }
 
+function groupText(ask: PublicAsk, g: AnswerGroup): string {
+  return ask.kind === "song"
+    ? [g.text, g.artist].filter(Boolean).join(" — ")
+    : g.text;
+}
+
+function tallyOf(ask: PublicAsk, list: Answer[]): number[] {
+  return ask.options.map((_, i) => list.filter((a) => a.option === i).length);
+}
+
+/** For the big screen before the contestant answers: counts and no verdicts. */
+export function votesOf(
+  ask: PublicAsk,
+  answers: Record<string, Answer>,
+): AskVotes {
+  const list = Object.values(answers ?? {});
+  return {
+    total: list.length,
+    tally: tallyOf(ask, list),
+    top: groupAnswers(ask, answers)
+      .slice(0, 8)
+      .map((g) => ({ text: groupText(ask, g), count: g.count })),
+  };
+}
+
 export function resultOf(
   ask: PublicAsk,
   answers: Record<string, Answer>,
 ): AskResult {
   const list = Object.values(answers ?? {});
   const groups = groupAnswers(ask, answers);
-  const tally = ask.options.map(
-    (_, i) => list.filter((a) => a.option === i).length,
-  );
   return {
     answer:
       ask.kind === "quote"
@@ -68,12 +97,9 @@ export function resultOf(
     detail: ask.kind === "song" ? ask.expected.artist : "",
     total: list.length,
     correct: list.filter((a) => verdict(ask, a).correct).length,
-    tally,
+    tally: tallyOf(ask, list),
     top: groups.slice(0, 6).map((g) => ({
-      text:
-        ask.kind === "song"
-          ? [g.text, g.artist].filter(Boolean).join(" — ")
-          : g.text,
+      text: groupText(ask, g),
       count: g.count,
       correct: g.correct,
     })),

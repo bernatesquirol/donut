@@ -354,6 +354,12 @@ function AskView(props: {
   const left = useCountdown(props.db, ask.phase === "open" ? ask.endsAt : 0);
   const open = ask.phase === "open" && left !== 0;
   const r = ask.result;
+  // Before the reveal, the same counts with nothing marked as right.
+  const v = r ?? ask.votes;
+  const turn = props.stage.game?.turn;
+  // Whoever is to answer now: after a song's rebound, not the one who asked.
+  const seat = props.stage.game?.seat ?? -1;
+  const next = props.stage.players[seat >= 0 ? seat : ask.seat]?.name;
   const who = ask.seat >= 0 ? props.stage.players[ask.seat]?.name : "";
   return (
     <div class="bs-ask">
@@ -380,25 +386,46 @@ function AskView(props: {
             <b>{props.answers}</b> respostes
           </div>
         )}
-        {!open && ask.phase !== "revealed" && (
+        {!open && !v && (
           <div class="bs-ask-live">Temps! {props.answers} respostes</div>
         )}
 
-        {r && ask.kind === "quote" && (
+        {v && ask.kind === "quote" && (
           <div class="bs-bars">
             {ask.options.map((o, i) => {
-              const n = r.tally[i] ?? 0;
-              const pct = r.total ? Math.round((n * 100) / r.total) : 0;
+              const n = v.tally[i] ?? 0;
+              const pct = v.total ? Math.round((n * 100) / v.total) : 0;
               return (
-                <div class={`bs-bar ${o === r.answer ? "right" : ""}`} key={i}>
+                <div
+                  class={`bs-bar ${r && o === r.answer ? "right" : ""}`}
+                  key={i}
+                >
                   <span class="label">{o}</span>
                   <span class="fill" style={{ width: `${pct}%` }} />
-                  <span class="pct">{pct}%</span>
+                  <span class="pct">
+                    {n} · {pct}%
+                  </span>
                 </div>
               );
             })}
           </div>
         )}
+        {!r && v && ask.kind !== "quote" && (
+          <ul class="bs-top votes">
+            {v.top.map((t, i) => (
+              <li key={i}>
+                {t.text || "—"} <b>{t.count}</b>
+              </li>
+            ))}
+          </ul>
+        )}
+        {!r && v && (
+          <div class="bs-ask-live">
+            {v.total === 1 ? "1 resposta" : `${v.total} respostes`}
+            {next && ` · Què respon ${next}?`}
+          </div>
+        )}
+        {!r && v && turn && <TurnView db={props.db} turn={turn} />}
         {r && ask.kind !== "quote" && (
           <div class="bs-ask-result">
             <div class="bs-word correct">{r.answer}</div>

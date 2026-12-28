@@ -16,6 +16,8 @@ export interface ConsoleOptions {
   doc: GameDoc;
   /** After every change, once it has been published. */
   onState?: (state: MatchState) => void;
+  /** Everything that happens in the match, muted or not. */
+  onEvent?: (event: MatchEvent) => void;
   /** Play this event's sound instead of the built-in one: true if it did. */
   onCue?: (event: MatchEvent) => boolean;
   /** Words for the card on the way in. */
@@ -82,6 +84,7 @@ export async function startConsole(
   // The rules report; the cues are this file's business, so `/view` and the
   // creator preview can run the same match in silence.
   game.match.onEvent = (event) => {
+    opts.onEvent?.(event);
     if (!sfx.muted && opts.onCue?.(event)) return;
     sfx.cue(event);
   };

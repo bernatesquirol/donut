@@ -4,6 +4,7 @@ import {
   leaderboard,
   resultOf,
   scoringWrites,
+  votesOf,
 } from "../show/ask";
 import { useCountdown } from "../show/countdown";
 import { WARN_AT } from "../show/cues";
@@ -205,7 +206,7 @@ export function Live(props: {
     now.index >= game.items.length;
 
   function go(scene: SceneKind, step = control!.step): void {
-    update((c) => ({ ...paused(c), scene, step }));
+    update((c) => ({ ...cleared(paused(c)), scene, step }));
   }
 
   function setProgress<P extends GameProgress>(
@@ -213,11 +214,18 @@ export function Live(props: {
     fn: (p: P) => P,
   ): void {
     let ruling: ReturnType<typeof newRuling> = null;
+    let settled = "";
     update((c) => {
       const before = progressOf(c, g) as P;
       const after = fn(before);
       if (after === before) return c;
-      const next = { ...c, progress: { ...c.progress, [g.id]: after } };
+      // On to another question: the last one's result has been seen.
+      const moved =
+        "index" in before && "index" in after && before.index !== after.index;
+      const next = {
+        ...(moved ? cleared(c) : c),
+        progress: { ...c.progress, [g.id]: after },
+      };
       ruling = newRuling(g, before, after);
       // The bell starts the clock, and so does the rebound.
       if (
@@ -232,9 +240,54 @@ export function Live(props: {
         "revealed" in after &&
         after.revealed &&
         !before.revealed;
+      // A song that goes to the rebound is ruled but not over.
+      const over = "revealed" in after && after.revealed && (ruling || shown);
+      if (over && g.type !== "donut" && "index" in after)
+        settled = g.items[after.index]?.id ?? "";
       return ruling || shown ? { ...next, turn: null } : next;
     });
     if (ruling) cues.play(ruling);
+    if (settled) settle(settled);
+  }
+
+  /** The contestant's answer is in: the public's question can be resolved. */
+  function settle(question: string): void {
+    const ask = ref.current?.ask;
+    if (ask && ask.phase !== "revealed" && ask.question === question)
+      void reveal();
+  }
+
+  /** Without the public's question, once its result has been shown. */
+  function cleared(c: Control): Control {
+    return c.ask?.phase === "revealed" ? { ...c, ask: null } : c;
+  }
+
+  function donutRuled(question: string, running: boolean): void {
+    // Another letter already: this is no longer about the one on screen.
+    update(cleared);
+    settle(question);
+    const id = ref.current?.ask?.id;
+    // The clock runs on, so the result cannot cover the board for long.
+    if (id && running)
+      setTimeout(
+        () => update((c) => (c.ask?.id === id ? cleared(c) : c)),
+        4000,
+      );
+  }
+
+  function showVotes(): void {
+    update((c) =>
+      c.ask
+        ? {
+            ...c,
+            ask: {
+              ...c.ask,
+              phase: "votes",
+              votes: votesOf(c.ask, latest.current.answers),
+            },
+          }
+        : c,
+    );
   }
 
   function openAsk(spec: AskSpec): void {
@@ -250,6 +303,7 @@ export function Live(props: {
         wildcards,
         ask: {
           id: `a${seq}_${Date.now().toString(36)}`,
+          question: spec.question,
           kind: spec.kind,
           seat: spec.seat,
           heading: spec.heading,
@@ -458,6 +512,13 @@ export function Live(props: {
             {game.type === "donut" && (
               <DonutControl
                 {...common}
+                onRuled={donutRuled}
+                onPassed={(question) =>
+                  update((c) =>
+                    c.ask?.question === question ? { ...c, ask: null } : c,
+                  )
+                }
+                onStart={() => update(cleared)}
                 game={game}
                 progress={progressOf(control, game) as never}
                 setProgress={(fn) => setProgress(game, fn)}
@@ -488,7 +549,16 @@ export function Live(props: {
             answers={answers}
             players={players}
             left={left}
+            contestant={
+              // After a rebound it is the other one who answers.
+              show.players[
+                now?.type === "song" && now.buzzed >= 0
+                  ? now.buzzed
+                  : control.ask.seat
+              ] ?? ""
+            }
             onPhase={setPhase}
+            onVotes={showVotes}
             scoreFailed={scoreFailed}
             onOverride={override}
             onReveal={() => void reveal()}
@@ -642,6 +712,9 @@ function AskPanel(props: {
   /** Seconds left to answer, null for no limit. */
   left: number | null;
   onPhase: (phase: "open" | "closed") => void;
+  /** Who asked the public. */
+  contestant: string;
+  onVotes: () => void;
   onOverride: (key: string, value: boolean) => void;
   onReveal: () => void;
   onClear: () => void;
@@ -672,7 +745,9 @@ function AskPanel(props: {
           ? `● OBERTA${props.left === null ? "" : ` · ${props.left} s`}`
           : ask.phase === "closed"
             ? "TANCADA"
-            : "RESULTAT A LA PANTALLA"}{" "}
+            : ask.phase === "votes"
+              ? "RESPOSTES A LA PANTALLA"
+              : "RESULTAT A LA PANTALLA"}{" "}
         · {total} respostes · {right} bones
       </div>
       <div class="row">
@@ -684,15 +759,27 @@ function AskPanel(props: {
         {ask.phase === "closed" && (
           <>
             <button onClick={() => props.onPhase("open")}>Reobrir</button>
-            <button class="primary" onClick={props.onReveal}>
-              Mostrar el resultat i donar punts
+            <button class="primary" onClick={props.onVotes}>
+              Mostrar què ha respost el públic
             </button>
           </>
+        )}
+        {ask.phase === "votes" && (
+          <button onClick={props.onReveal}>
+            Revelar ara la resposta i donar punts
+          </button>
         )}
         <button class="danger" onClick={props.onClear}>
           {locked ? "Treure de la pantalla" : "Cancel·lar"}
         </button>
       </div>
+      {ask.phase === "votes" && (
+        <p class="muted">
+          Ara respon {props.contestant || "el concursant"}. Quan marquis si l'ha
+          encertada, sortirà la resposta bona a la pantalla i el públic rebrà
+          els punts.
+        </p>
+      )}
       {props.scoreFailed && (
         <div class="row warn-text">
           No s'han pogut desar els punts.

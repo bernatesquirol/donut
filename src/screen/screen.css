@@ -609,6 +609,21 @@
   color: #2fbfa8;
 }
 
+/* Before the reveal: bigger, and no colour that gives anything away. */
+.bs-top.votes {
+  font-size: 3.6vmin;
+}
+.bs-top.votes li {
+  border-color: #39404e;
+  color: #e8edf5;
+}
+.bs-top.votes b {
+  color: #e8c547;
+}
+.bs-ask .bs-turn {
+  margin-left: 0;
+}
+
 /* --- final count and winner ------------------------------------------------- */
 
 .bs-table {

@@ -109,8 +109,10 @@ quote. A countdown runs on every screen, for the seconds each prova gives the
 public in the preparation (0 for no limit), and the answers close when it ends.
 Answers are marked automatically ([`src/show/judge.ts`](src/show/judge.ts):
 exact spelling for Picalletres, forgiving for the rest), the admin can flip any
-group of identical answers, and _Mostrar el resultat_ puts the result on the
-big screen and the points on each name.
+group of identical answers, and _Mostrar què ha respost el públic_ puts
+the counts on the big screen without saying which is right. The contestant then
+answers, and ruling that answer reveals the right one and gives the public its
+points.
 
 **What the screens can read.** The big screen and the phones read a `Stage`
 ([`src/show/stage.ts`](src/show/stage.ts)) the admin publishes, not the

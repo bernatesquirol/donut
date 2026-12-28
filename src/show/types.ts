@@ -286,7 +286,15 @@ export interface PublicAsk {
   options: string[];
   /** Kept on the admin side; the stage only gets it at the reveal. */
   expected: AskExpected;
-  phase: "open" | "closed" | "revealed";
+  /**
+   * "votes": what the public answered is on the big screen, and not which
+   * answer is right — the contestant is still to decide.
+   */
+  phase: "open" | "closed" | "votes" | "revealed";
+  /** The question it is about, so ruling that one reveals this. */
+  question?: string;
+  /** Counted once, when they are shown. */
+  votes?: AskVotes | null;
   /** The time limit it was opened with, 0 for none. */
   seconds?: number;
   /** When answers close, in server time, or 0 for when the admin says. */
@@ -386,8 +394,19 @@ export interface StageAsk {
   phase: PublicAsk["phase"];
   /** Server time, 0 for no limit. */
   endsAt: number;
+  /** Present while they are what is shown. */
+  votes: AskVotes | null;
   /** Present once revealed. */
   result: AskResult | null;
+}
+
+/** What the public answered, saying nothing about who is right. */
+export interface AskVotes {
+  total: number;
+  /** Quote: votes per option. */
+  tally: number[];
+  /** The most common answers, for a text question. */
+  top: { text: string; count: number }[];
 }
 
 export interface AskResult {

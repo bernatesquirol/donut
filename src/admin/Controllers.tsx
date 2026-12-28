@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { loadConfig } from "../config";
 import { startConsole, type ConsoleHandle } from "../game/console";
+import type { Match } from "../game/match";
 import { WARN_AT, type CuePlayer } from "../show/cues";
 import { SongPlayer, soundOf, type SoundState } from "../show/song";
 import type {
@@ -25,6 +26,8 @@ export interface AskSpec {
   prompt: string;
   options: string[];
   expected: AskExpected;
+  /** What it is about: the item, or the donut's letter. */
+  question: string;
   /** Spend the contestant's public wildcard. Not for the donut's own rule. */
   wildcard: boolean;
 }
@@ -183,6 +186,7 @@ export function SpellingControl(props: Common<SpellingGame, SpellingProgress>) {
             prompt: item.definition,
             options: [],
             expected: { text: item.word, artist: "", option: -1 },
+            question: item.id,
             wildcard: true,
           })
         }
@@ -445,6 +449,7 @@ export function SongControl(props: Common<SongGame, SongProgress>) {
             prompt: "Quina cançó és? Títol i artista.",
             options: [],
             expected: { text: item.title, artist: item.artist, option: -1 },
+            question: item.id,
             wildcard: true,
           })
         }
@@ -564,6 +569,7 @@ export function QuoteControl(props: Common<QuoteGame, QuoteProgress>) {
               artist: "",
               option: item.correct,
             },
+            question: item.id,
             wildcard: true,
           })
         }
@@ -584,12 +590,28 @@ export function QuoteControl(props: Common<QuoteGame, QuoteProgress>) {
 
 // --- El Donut ----------------------------------------------------------------
 
-export function DonutControl(props: Common<DonutGame, DonutProgress>) {
+/** Whose letter is on the table: "0/C". */
+function letterOf(m: Match): string {
+  return `${m.snapshot.turn}/${m.entry?.letter ?? ""}`;
+}
+
+export function DonutControl(
+  props: Common<DonutGame, DonutProgress> & {
+    /** A letter was ruled; `running`, and the clock goes on to the next. */
+    onRuled: (question: string, running: boolean) => void;
+    /** A letter was passed: it comes back later, so nothing is revealed. */
+    onPassed: (question: string) => void;
+    /** The clock starts: the board has to be in sight. */
+    onStart: () => void;
+  },
+) {
   const { game, show, cues } = props;
   const host = useRef<HTMLDivElement>(null);
   const handle = useRef<ConsoleHandle | null>(null);
   const setProgress = useRef(props.setProgress);
   setProgress.current = props.setProgress;
+  const on = useRef(props);
+  on.current = props;
 
   useEffect(() => {
     let disposed = false;
@@ -607,6 +629,15 @@ export function DonutControl(props: Common<DonutGame, DonutProgress>) {
       config,
       doc,
       intro: "EL DONUT · CLICA O PREM QUALSEVOL TECLA PER COMENÇAR",
+      onEvent: (event) => {
+        const m = handle.current?.game.match;
+        if (!m) return;
+        if (event === "start") on.current.onStart();
+        if (event === "pass") on.current.onPassed(letterOf(m));
+        // Reported before the match moves on, so this is still the letter.
+        if (event === "correct" || event === "wrong")
+          on.current.onRuled(letterOf(m), m.snapshot.running);
+      },
       onCue: (event) => {
         // The console ticks through its last seconds; one of them is the warning.
         if (event === "tick") {
@@ -657,6 +688,7 @@ export function DonutControl(props: Common<DonutGame, DonutProgress>) {
     if (!entry) return;
     const seat = m.snapshot.turn;
     props.openAsk({
+      question: letterOf(m),
       kind: "word",
       seat,
       heading: `${entry.contains ? "CONTÉ LA" : "COMENÇA PER"} ${entry.letter}`,

@@ -210,6 +210,7 @@ export function stageOf(show: Show, control: Control, rev: number): Stage {
           options: ask.options,
           phase: ask.phase,
           endsAt: ask.endsAt ?? 0,
+          votes: ask.phase === "votes" ? (ask.votes ?? null) : null,
           result: ask.phase === "revealed" ? ask.result : null,
         }
       : null,
