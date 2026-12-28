@@ -5,10 +5,14 @@ import {
   resultOf,
   scoringWrites,
 } from "../show/ask";
+import { useCountdown } from "../show/countdown";
+import { WARN_AT } from "../show/cues";
 import { paths, type Db } from "../show/db";
 import { gamePoints, stageOf, totals } from "../show/stage";
 import { loadControl, publishStage, saveControl } from "../show/store";
+import { newRuling, turnKey, turnOf, turnSecondsOf } from "../show/turn";
 import {
+  ASK_SECONDS,
   GAME_LABEL,
   isGame,
   newControl,
@@ -21,15 +25,17 @@ import {
   type Player,
   type SceneKind,
   type Show,
-  type WildcardId,
+  type TurnClock,
 } from "../show/types";
 import {
   DonutControl,
   QuoteControl,
   SongControl,
   SpellingControl,
+  useKeys,
   type AskSpec,
 } from "./Controllers";
+import { useCues } from "./CueSounds";
 import { ReadOut } from "./TextBlocks";
 
 /**
@@ -51,6 +57,10 @@ export function Live(props: {
   const rev = useRef(0);
   const [players, setPlayers] = useState<Record<string, Player>>({});
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
+  // The latest of each, for scoring: two quick clicks must not both count
+  // from the same points.
+  const latest = useRef({ players, answers });
+  const [scoreFailed, setScoreFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -74,20 +84,99 @@ export function Live(props: {
 
   useEffect(
     () =>
-      db.on<Record<string, Player>>(paths.players(show.id), (v) =>
-        setPlayers(v ?? {}),
-      ),
+      db.on<Record<string, Player>>(paths.players(show.id), (v) => {
+        latest.current.players = v ?? {};
+        setPlayers(v ?? {});
+      }),
     [show.id],
   );
 
   const askId = control?.ask?.id ?? "";
   useEffect(() => {
+    latest.current.answers = {};
     setAnswers({});
+    setScoreFailed(false);
     if (!askId) return;
-    return db.on<Record<string, Answer>>(paths.answers(show.id, askId), (v) =>
-      setAnswers(v ?? {}),
-    );
+    return db.on<Record<string, Answer>>(paths.answers(show.id, askId), (v) => {
+      latest.current.answers = v ?? {};
+      setAnswers(v ?? {});
+    });
   }, [show.id, askId]);
+
+  const offset = useRef(0);
+  useEffect(() => {
+    void db.serverOffset().then((ms) => (offset.current = ms));
+  }, [db]);
+  const deadline = (seconds: number): number =>
+    seconds > 0 ? Date.now() + offset.current + seconds * 1000 : 0;
+
+  // Time is up: the answers close by themselves.
+  const ask = control?.ask;
+  const left = useCountdown(db, ask?.phase === "open" ? (ask.endsAt ?? 0) : 0);
+  useAlarm(left, () => setPhase("closed"));
+
+  // The contestant's clock. Time up only says so: the admin still rules.
+  const { player: cues, view: cueVideos } = useCues(show, !!control);
+  const onTable = control?.scene === "game" ? show.order[control.step] : null;
+  const turn =
+    control && isGame(onTable ?? undefined)
+      ? turnOf(onTable as GameItem, control)
+      : null;
+  const turnLeft = useCountdown(db, turn?.endsAt ?? 0);
+  useAlarm(turnLeft, () =>
+    update((c) =>
+      c.turn ? { ...c, turn: { ...c.turn, endsAt: 0, left: 0 } } : c,
+    ),
+  );
+
+  /** Sound the warning and the end of a clock, and do what its end does. */
+  function useAlarm(seconds: number | null, onEnd: () => void): void {
+    const before = useRef<number | null>(null);
+    useEffect(() => {
+      const was = before.current;
+      before.current = seconds;
+      if (seconds === null) return;
+      if (seconds === 0) {
+        // Already over when the page loaded: nothing to announce.
+        if (was) cues.play("timeup");
+        onEnd();
+      } else if (was !== null && was > WARN_AT && seconds <= WARN_AT) {
+        cues.play("warning");
+      }
+    }, [seconds]);
+  }
+
+  function started(c: Control, g: GameItem): Control {
+    const key = turnKey(g, c);
+    const endsAt = deadline(turnSecondsOf(g));
+    return { ...c, turn: key && endsAt ? { key, endsAt, left: 0 } : null };
+  }
+
+  function paused(c: Control): Control {
+    if (!c.turn?.endsAt) return c;
+    const left = c.turn.endsAt - Date.now() - offset.current;
+    return { ...c, turn: { ...c.turn, endsAt: 0, left: Math.max(1, left) } };
+  }
+
+  /** Start, pause or carry on. */
+  function toggleTurn(g: GameItem): void {
+    update((c) => {
+      const t = turnOf(g, c);
+      if (t?.endsAt) return paused(c);
+      if (!t?.left) return started(c, g);
+      const endsAt = Date.now() + offset.current + t.left;
+      return { ...c, turn: { ...t, endsAt, left: 0 } };
+    });
+  }
+
+  function setPhase(phase: "open" | "closed"): void {
+    update((c) => {
+      if (!c.ask || c.ask.phase === phase) return c;
+      // Reopened, it gets the whole time again.
+      const endsAt = phase === "open" ? deadline(c.ask.seconds ?? 0) : 0;
+      return { ...c, ask: { ...c.ask, phase, endsAt } };
+    });
+  }
 
   function update(fn: (c: Control) => Control): void {
     const prev = ref.current;
@@ -116,38 +205,47 @@ export function Live(props: {
     now.index >= game.items.length;
 
   function go(scene: SceneKind, step = control!.step): void {
-    update((c) => ({ ...c, scene, step }));
+    update((c) => ({ ...paused(c), scene, step }));
   }
 
   function setProgress<P extends GameProgress>(
     g: GameItem,
     fn: (p: P) => P,
   ): void {
+    let ruling: ReturnType<typeof newRuling> = null;
     update((c) => {
       const before = progressOf(c, g) as P;
       const after = fn(before);
-      return after === before
-        ? c
-        : { ...c, progress: { ...c.progress, [g.id]: after } };
+      if (after === before) return c;
+      const next = { ...c, progress: { ...c.progress, [g.id]: after } };
+      ruling = newRuling(g, before, after);
+      // The bell starts the clock, and so does the rebound.
+      if (
+        before.type === "song" &&
+        after.type === "song" &&
+        after.buzzed >= 0 &&
+        after.buzzed !== before.buzzed
+      )
+        return started(next, g);
+      const shown =
+        "revealed" in before &&
+        "revealed" in after &&
+        after.revealed &&
+        !before.revealed;
+      return ruling || shown ? { ...next, turn: null } : next;
     });
+    if (ruling) cues.play(ruling);
   }
 
   function openAsk(spec: AskSpec): void {
+    const seconds = game?.askSeconds ?? ASK_SECONDS;
     update((c) => {
       const seq = c.askSeq + 1;
-      const wildcards: Control["wildcards"] = [
-        [...c.wildcards[0]],
-        [...c.wildcards[1]],
-      ];
-      if (
-        spec.wildcard &&
-        spec.seat >= 0 &&
-        !wildcards[spec.seat].includes("public")
-      ) {
-        wildcards[spec.seat].push("public");
-      }
+      const wildcards: Control["wildcards"] = [...c.wildcards];
+      if (spec.wildcard && spec.seat >= 0)
+        wildcards[spec.seat] = Math.min(WILDCARDS, wildcards[spec.seat] + 1);
       return {
-        ...c,
+        ...paused(c),
         askSeq: seq,
         wildcards,
         ask: {
@@ -159,6 +257,8 @@ export function Live(props: {
           options: spec.options,
           expected: spec.expected,
           phase: "open",
+          seconds,
+          endsAt: deadline(seconds),
           overrides: {},
           scored: false,
           result: null,
@@ -167,15 +267,11 @@ export function Live(props: {
     });
   }
 
-  function toggleWildcard(seat: number, id: WildcardId): void {
+  /** By hand: one more spent, or one given back. */
+  function changeWildcards(seat: number, delta: number): void {
     update((c) => {
-      const w: Control["wildcards"] = [
-        [...c.wildcards[0]],
-        [...c.wildcards[1]],
-      ];
-      w[seat] = w[seat].includes(id)
-        ? w[seat].filter((x) => x !== id)
-        : [...w[seat], id];
+      const w: Control["wildcards"] = [...c.wildcards];
+      w[seat] = Math.max(0, Math.min(WILDCARDS, w[seat] + delta));
       return { ...c, wildcards: w };
     });
   }
@@ -188,27 +284,54 @@ export function Live(props: {
     });
   }
 
+  /**
+   * Show the result and hand out the points. Also runs when a verdict changes
+   * after the reveal, to correct both.
+   */
   async function reveal(): Promise<void> {
     const ask = ref.current?.ask;
-    if (!ask || ask.scored) return;
-    await db.update("", scoringWrites(show, ask, answers, players));
+    if (!ask) return;
+    const { answers, players } = latest.current;
     const result = resultOf(ask, answers);
     update((c) =>
       c.ask
         ? { ...c, ask: { ...c.ask, phase: "revealed", scored: true, result } }
         : c,
     );
+    try {
+      await db.update("", scoringWrites(show, ask, answers, players));
+      setScoreFailed(false);
+    } catch (err) {
+      console.error("[live] scoring failed", err);
+      setScoreFailed(true);
+    }
   }
 
-  const hasWildcard: [boolean, boolean] = [
-    !control.wildcards[0].includes("public"),
-    !control.wildcards[1].includes("public"),
+  function override(key: string, value: boolean): void {
+    update((c) =>
+      c.ask
+        ? {
+            ...c,
+            ask: {
+              ...c.ask,
+              overrides: { ...c.ask.overrides, [key]: value },
+            },
+          }
+        : c,
+    );
+    if (ref.current?.ask?.phase === "revealed") void reveal();
+  }
+
+  const wildcardsLeft: [number, number] = [
+    WILDCARDS - control.wildcards[0],
+    WILDCARDS - control.wildcards[1],
   ];
   const common = {
     show,
     openAsk,
     asking: !!control.ask,
-    hasWildcard,
+    wildcardsLeft,
+    cues,
   };
 
   return (
@@ -298,6 +421,16 @@ export function Live(props: {
           <section class="card">
             <h2>{game.title || GAME_LABEL[game.type]}</h2>
             <ReadOut game={game} place="intro" open={atStart} />
+            {turnSecondsOf(game) > 0 && !atEnd && (
+              <TurnBar
+                seconds={turnSecondsOf(game)}
+                turn={turn}
+                left={turnLeft}
+                waiting={!turnKey(game, control)}
+                onToggle={() => toggleTurn(game)}
+                onRestart={() => update((c) => started(c, game))}
+              />
+            )}
             {game.type === "spelling" && (
               <SpellingControl
                 {...common}
@@ -354,22 +487,10 @@ export function Live(props: {
             control={control}
             answers={answers}
             players={players}
-            onPhase={(phase) =>
-              update((c) => (c.ask ? { ...c, ask: { ...c.ask, phase } } : c))
-            }
-            onOverride={(key, value) =>
-              update((c) =>
-                c.ask
-                  ? {
-                      ...c,
-                      ask: {
-                        ...c.ask,
-                        overrides: { ...c.ask.overrides, [key]: value },
-                      },
-                    }
-                  : c,
-              )
-            }
+            left={left}
+            onPhase={setPhase}
+            scoreFailed={scoreFailed}
+            onOverride={override}
             onReveal={() => void reveal()}
             onClear={() => update((c) => ({ ...c, ask: null }))}
           />
@@ -377,6 +498,7 @@ export function Live(props: {
       </main>
 
       <aside class="live-right">
+        {cueVideos}
         <section class="card">
           <h2>Concursants</h2>
           {[0, 1].map((s) => (
@@ -385,17 +507,22 @@ export function Live(props: {
                 <b class="grow">{show.players[s]}</b>
                 <span class="total">{t[s]}</span>
               </div>
-              <div class="row wild-chips">
-                {WILDCARDS.map((w) => (
-                  <button
-                    key={w.id}
-                    class={`chip ${control.wildcards[s].includes(w.id) ? "used" : ""}`}
-                    title={`${w.label} — clica per marcar-lo com a gastat`}
-                    onClick={() => toggleWildcard(s, w.id)}
-                  >
-                    {w.icon}
-                  </button>
-                ))}
+              <div class="wild-dashes">
+                {Array.from({ length: WILDCARDS }, (_, i) => {
+                  const spent = i < control.wildcards[s];
+                  return (
+                    <button
+                      key={i}
+                      class={spent ? "spent" : ""}
+                      title={
+                        spent
+                          ? "Comodí gastat — clica per tornar-ne un"
+                          : "Comodí del públic — clica per gastar-ne un"
+                      }
+                      onClick={() => changeWildcards(s, spent ? -1 : 1)}
+                    />
+                  );
+                })}
               </div>
             </div>
           ))}
@@ -439,10 +566,81 @@ export function Live(props: {
   );
 }
 
+/** The contestant's clock, and the one key that runs it. */
+function TurnBar(props: {
+  /** What it starts from. */
+  seconds: number;
+  turn: TurnClock | null;
+  left: number | null;
+  /** A song nobody has rung the bell for. */
+  waiting: boolean;
+  onToggle: () => void;
+  onRestart: () => void;
+}) {
+  const { turn, waiting } = props;
+  const running = !!turn?.endsAt;
+  const over = !!turn && !running && !turn.left;
+  const left = !turn
+    ? props.seconds
+    : running
+      ? (props.left ?? props.seconds)
+      : Math.ceil(turn.left / 1000);
+  useKeys({ t: () => !waiting && props.onToggle() }, [waiting, props.onToggle]);
+
+  return (
+    <div class="row turn-bar">
+      <span class={`turn-left ${turn && left <= WARN_AT ? "last" : ""}`}>
+        {over ? "Temps!" : `${left} s`}
+      </span>
+      <button
+        class={running ? "" : "primary"}
+        disabled={waiting}
+        onClick={props.onToggle}
+      >
+        {running
+          ? "⏸ Parar el temps"
+          : over
+            ? "↺ Tornar a començar"
+            : turn
+              ? "▶ Continuar"
+              : "▶ Engegar el temps"}{" "}
+        <kbd>T</kbd>
+      </button>
+      {turn && !over && (
+        <button onClick={props.onRestart}>↺ Tornar a començar</button>
+      )}
+      {waiting && <span class="muted">Comença quan algú pica.</span>}
+    </div>
+  );
+}
+
+/** Shows what a click does, not what the answer is: the green text says that. */
+function VerdictButton(props: {
+  right: boolean;
+  /** The admin has overruled the automatic marking. */
+  changed: boolean;
+  disabled?: boolean;
+  onChange: (right: boolean) => void;
+}) {
+  return (
+    <button
+      class={`verdict ${props.changed ? "changed" : ""}`}
+      title={props.right ? "Marcar com a dolenta" : "Marcar com a bona"}
+      disabled={props.disabled}
+      onClick={() => props.onChange(!props.right)}
+    >
+      {props.right ? "❌" : "✅"}
+    </button>
+  );
+}
+
 function AskPanel(props: {
   control: Control;
   answers: Record<string, Answer>;
   players: Record<string, Player>;
+  scoreFailed: boolean;
+  /** Seconds left to answer, null for no limit. */
+  left: number | null;
   onPhase: (phase: "open" | "closed") => void;
   onOverride: (key: string, value: boolean) => void;
   onReveal: () => void;
@@ -471,7 +669,7 @@ function AskPanel(props: {
       </div>
       <div class="ask-status">
         {ask.phase === "open"
-          ? "● OBERTA"
+          ? `● OBERTA${props.left === null ? "" : ` · ${props.left} s`}`
           : ask.phase === "closed"
             ? "TANCADA"
             : "RESULTAT A LA PANTALLA"}{" "}
@@ -495,6 +693,14 @@ function AskPanel(props: {
           {locked ? "Treure de la pantalla" : "Cancel·lar"}
         </button>
       </div>
+      {props.scoreFailed && (
+        <div class="row warn-text">
+          No s'han pogut desar els punts.
+          <button class="sm" onClick={props.onReveal}>
+            Tornar-ho a provar
+          </button>
+        </div>
+      )}
       {groups.length > 0 && (
         <table class="groups">
           <thead>
@@ -502,36 +708,37 @@ function AskPanel(props: {
               <th>Resposta</th>
               {ask.kind === "song" && <th>Artista</th>}
               <th>Vots</th>
-              <th>{ask.kind === "song" ? "Títol" : "Bona"}</th>
-              {ask.kind === "song" && <th>Artista</th>}
+              {ask.kind !== "quote" && (
+                <th>{ask.kind === "song" ? "Canviar títol" : "Canviar"}</th>
+              )}
+              {ask.kind === "song" && <th>Canviar artista</th>}
             </tr>
           </thead>
           <tbody>
             {groups.map((g) => (
               <tr key={g.key}>
-                <td>{g.text || "—"}</td>
-                {ask.kind === "song" && <td>{g.artist || "—"}</td>}
+                <td class={g.correct ? "good" : ""}>{g.text || "—"}</td>
+                {ask.kind === "song" && (
+                  <td class={g.artistOk ? "good" : ""}>{g.artist || "—"}</td>
+                )}
                 <td>{g.count}</td>
-                <td>
-                  <button
-                    class={`verdict ${g.correct ? "yes" : "no"} ${g.correct !== g.autoCorrect ? "changed" : ""}`}
-                    disabled={locked || ask.kind === "quote"}
-                    onClick={() => props.onOverride(g.key, !g.correct)}
-                  >
-                    {g.correct ? "✓" : "✗"}
-                  </button>
-                </td>
+                {ask.kind !== "quote" && (
+                  <td>
+                    <VerdictButton
+                      right={g.correct}
+                      changed={g.correct !== g.autoCorrect}
+                      onChange={(v) => props.onOverride(g.key, v)}
+                    />
+                  </td>
+                )}
                 {ask.kind === "song" && (
                   <td>
-                    <button
-                      class={`verdict ${g.artistOk ? "yes" : "no"} ${g.artistOk !== g.autoArtist ? "changed" : ""}`}
-                      disabled={locked || !g.correct}
-                      onClick={() =>
-                        props.onOverride(`${g.key} ·artist`, !g.artistOk)
-                      }
-                    >
-                      {g.artistOk ? "✓" : "✗"}
-                    </button>
+                    <VerdictButton
+                      right={g.artistOk}
+                      changed={g.artistOk !== g.autoArtist}
+                      disabled={!g.correct}
+                      onChange={(v) => props.onOverride(`${g.key} ·artist`, v)}
+                    />
                   </td>
                 )}
               </tr>

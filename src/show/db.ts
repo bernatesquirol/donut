@@ -111,7 +111,8 @@ class FirebaseDb implements Db {
   async update(path: string, values: Record<string, unknown>): Promise<void> {
     const { db, sdk } = await this.connect();
     await sdk.update(
-      sdk.ref(db, path),
+      // The SDK throws on an empty path: the root is a ref with none.
+      path ? sdk.ref(db, path) : sdk.ref(db),
       clean(values) as Record<string, unknown>,
     );
   }

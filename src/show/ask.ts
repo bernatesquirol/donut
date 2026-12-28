@@ -82,7 +82,9 @@ export function resultOf(
 
 /**
  * The multi-path write that hands out the points: each answer is stamped
- * with its verdict, and each player who got it right goes up.
+ * with its verdict, and each player moves by the difference with what that
+ * answer had already given them. So it can run again after a verdict changes,
+ * and running it twice gives nothing twice.
  */
 export function scoringWrites(
   show: Show,
@@ -98,9 +100,10 @@ export function scoringWrites(
     writes[`${paths.answer(show.id, ask.id, pid)}/correct`] = v.correct;
     writes[`${paths.answer(show.id, ask.id, pid)}/points`] = points;
     const player = players?.[pid];
-    if (points && player) {
+    const delta = points - (a.points ?? 0);
+    if (delta && player) {
       writes[`${paths.player(show.id, pid)}/points`] =
-        (player.points ?? 0) + points;
+        (player.points ?? 0) + delta;
     }
   }
   return writes;

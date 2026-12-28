@@ -87,7 +87,15 @@ export async function loadControl(
   showId: string,
 ): Promise<Control | null> {
   const json = await db.get<string>(paths.control(showId));
-  return json ? (JSON.parse(json) as Control) : null;
+  return json ? upgradeControl(JSON.parse(json) as Control) : null;
+}
+
+/** Controls saved when there were three wildcards, listed by name. */
+function upgradeControl(control: Control): Control {
+  const spent = (w: number | string[] | undefined): number =>
+    Array.isArray(w) ? w.filter((id) => id === "public").length : (w ?? 0);
+  const [a, b] = control.wildcards ?? [];
+  return { ...control, wildcards: [spent(a), spent(b)] };
 }
 
 export function saveControl(db: Db, control: Control): Promise<void> {

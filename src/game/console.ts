@@ -8,7 +8,7 @@ import { KeyGuide } from "../ui/KeyGuide";
 import { Sfx } from "./audio";
 import { bindKeyboard, guideRows } from "./controls";
 import { createGame, type GameHandle } from "./game";
-import type { MatchState } from "./match";
+import type { MatchEvent, MatchState } from "./match";
 import { redactionForAudience, viewOf } from "./view";
 
 export interface ConsoleOptions {
@@ -16,6 +16,8 @@ export interface ConsoleOptions {
   doc: GameDoc;
   /** After every change, once it has been published. */
   onState?: (state: MatchState) => void;
+  /** Play this event's sound instead of the built-in one: true if it did. */
+  onCue?: (event: MatchEvent) => boolean;
   /** Words for the card on the way in. */
   intro?: string;
 }
@@ -79,7 +81,10 @@ export async function startConsole(
 
   // The rules report; the cues are this file's business, so `/view` and the
   // creator preview can run the same match in silence.
-  game.match.onEvent = (event) => sfx.cue(event);
+  game.match.onEvent = (event) => {
+    if (!sfx.muted && opts.onCue?.(event)) return;
+    sfx.cue(event);
+  };
 
   const guide = new KeyGuide(guideRows(config));
   // Added last, so it is over the key card as well as over the stage.

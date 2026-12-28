@@ -36,7 +36,6 @@ export function CatKeyboard(props: {
         ) : (
           <span class="kb-ph">Escriu amb aquest teclat</span>
         )}
-        <span class="kb-caret" />
       </div>
       {ROWS.map((row, r) => (
         <div class={`kb-row ${r === 0 ? "accents" : ""}`} key={r}>

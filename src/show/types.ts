@@ -33,6 +33,20 @@ export interface ShowSettings {
   donutSeconds: number;
   /** Points a member of the public gets for each correct answer. */
   publicPoints: number;
+  /** The session's own sounds; the built-in ones where there is none. */
+  cues?: Partial<Record<CueId, CueSound>>;
+}
+
+export type CueId = "correct" | "wrong" | "warning" | "timeup";
+
+/** A file, if there is one, is in the admin's browser like the songs'. */
+export interface CueSound {
+  /** A YouTube link. */
+  link?: string;
+  /** The second to play from. */
+  start?: number;
+  /** The most it plays for, 0 for all of it. */
+  seconds?: number;
 }
 
 export type OrderItem = GameItem | BreakItem;
@@ -53,7 +67,20 @@ interface GameBase {
   title: string;
   /** What the presenter says around the questions. Never on a screen. */
   texts?: TextBlock[];
+  /**
+   * Seconds the public has to answer a question from this prova; 0 is no
+   * limit. Missing in sessions saved before it existed: ASK_SECONDS.
+   */
+  askSeconds?: number;
+  /**
+   * Seconds a contestant has to answer; 0 is no limit. Not for the donut,
+   * which has its own clocks. Missing in older sessions: TURN_SECONDS.
+   */
+  turnSeconds?: number;
 }
+
+export const ASK_SECONDS = 30;
+export const TURN_SECONDS = { spelling: 30, song: 10, quote: 20 };
 
 export interface TextBlock {
   id: string;
@@ -136,13 +163,8 @@ export interface DonutGame extends GameBase {
 
 export type Seat = 0 | 1;
 
-export const WILDCARDS = [
-  { id: "call", icon: "📞", label: "Trucada" },
-  { id: "ai", icon: "🤖", label: "IA" },
-  { id: "public", icon: "👥", label: "Públic" },
-] as const;
-
-export type WildcardId = (typeof WILDCARDS)[number]["id"];
+/** How many times each contestant can ask the public. */
+export const WILDCARDS = 5;
 
 export const GAME_LABEL: Record<GameKind, string> = {
   spelling: "Picalletres",
@@ -168,13 +190,25 @@ export interface Control {
   /** Hand corrections to the score, per game id, per seat. */
   adjust: Record<string, [number, number]>;
   /** Wildcards spent, per seat. */
-  wildcards: [WildcardId[], WildcardId[]];
+  wildcards: [number, number];
   /** The question currently put to the public, if any. */
   ask: PublicAsk | null;
   /** Bumped every time a new public question opens. */
   askSeq: number;
   /** The winner card: hidden name until the admin reveals it. */
   winnerRevealed: boolean;
+  /** The contestant's clock, once started. See turn.ts. */
+  turn?: TurnClock | null;
+}
+
+/** Running while `endsAt` is set; otherwise paused with `left`, or over. */
+export interface TurnClock {
+  /** The question it is for. */
+  key: string;
+  /** Server time, 0 while it is not running. */
+  endsAt: number;
+  /** Milliseconds left while paused, 0 once the time is up. */
+  left: number;
 }
 
 export type SceneKind = "lobby" | "game" | "break" | "scores" | "winner";
@@ -253,6 +287,10 @@ export interface PublicAsk {
   /** Kept on the admin side; the stage only gets it at the reveal. */
   expected: AskExpected;
   phase: "open" | "closed" | "revealed";
+  /** The time limit it was opened with, 0 for none. */
+  seconds?: number;
+  /** When answers close, in server time, or 0 for when the admin says. */
+  endsAt?: number;
   /** Admin overrides of the automatic marking, by normalised answer key. */
   overrides: Record<string, boolean>;
   /** Set when points have been handed out, so it is never done twice. */
@@ -299,7 +337,7 @@ export interface Stage {
 export interface StagePlayer {
   name: string;
   total: number;
-  wildcardsUsed: WildcardId[];
+  wildcardsUsed: number;
 }
 
 export interface StageGame {
@@ -320,6 +358,8 @@ export interface StageGame {
   reveal: StageReveal | null;
   /** The donut room to follow, for the donut. */
   room: string;
+  /** The contestant's clock, null while there is none. */
+  turn: Pick<TurnClock, "endsAt" | "left"> | null;
 }
 
 export interface StageReveal {
@@ -344,6 +384,8 @@ export interface StageAsk {
   prompt: string;
   options: string[];
   phase: PublicAsk["phase"];
+  /** Server time, 0 for no limit. */
+  endsAt: number;
   /** Present once revealed. */
   result: AskResult | null;
 }
@@ -407,7 +449,7 @@ export function newControl(show: Show): Control {
     step: 0,
     progress: {},
     adjust: {},
-    wildcards: [[], []],
+    wildcards: [0, 0],
     ask: null,
     askSeq: 0,
     winnerRevealed: false,

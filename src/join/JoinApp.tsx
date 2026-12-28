@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { loadConfig } from "../config";
+import { useCountdown } from "../show/countdown";
 import { createDb, paths } from "../show/db";
 import { followStage } from "../show/store";
 import type { Db } from "../show/db";
@@ -145,12 +146,12 @@ export function JoinApp() {
             Quan un concursant demani el comodí del públic, la pregunta sortirà
             aquí.
           </p>
-          <div class="ph-spinner" />
         </div>
       )}
       {ask && (
         <AskForm
           key={ask.id}
+          db={db}
           stage={stage}
           mine={mine}
           onSend={(a) =>
@@ -167,18 +168,21 @@ export function JoinApp() {
 }
 
 function AskForm(props: {
+  db: Db;
   stage: Stage;
   mine: Answer | null;
   onSend: (a: Pick<Answer, "text" | "artist" | "option">) => Promise<void>;
 }) {
   const ask = props.stage.ask!;
-  const open = ask.phase === "open";
+  const left = useCountdown(props.db, ask.phase === "open" ? ask.endsAt : 0);
+  const open = ask.phase === "open" && left !== 0;
   const [text, setText] = useState(props.mine?.text ?? "");
   const [artist, setArtist] = useState(props.mine?.artist ?? "");
   const [editing, setEditing] = useState(!props.mine);
   /** Sent, but the server has not confirmed it yet (no connection). */
   const [pending, setPending] = useState(false);
-  const sent = !!props.mine && !editing;
+  // Out of time halfway through changing it: the one already sent stands.
+  const sent = !!props.mine && (!editing || !open);
 
   function send(a: Pick<Answer, "text" | "artist" | "option">): void {
     // The SDK keeps the write and sends it as soon as it is back online, and
@@ -199,7 +203,12 @@ function AskForm(props: {
 
   return (
     <div class="ph-ask">
-      <div class="ph-kicker">👥 PREGUNTA AL PÚBLIC</div>
+      <div class="ph-askhead">
+        <div class="ph-kicker">👥 PREGUNTA AL PÚBLIC</div>
+        {open && left !== null && (
+          <div class={`ph-clock ${left <= 5 ? "last" : ""}`}>{left}</div>
+        )}
+      </div>
       <div class="ph-heading">{ask.heading}</div>
       {ask.kind !== "song" && (
         <div class="ph-prompt">

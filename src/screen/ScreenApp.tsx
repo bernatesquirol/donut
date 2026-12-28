@@ -3,7 +3,8 @@ import { renderSVG } from "uqr";
 import { loadConfig } from "../config";
 import { deviceLink } from "../router";
 import { leaderboard } from "../show/ask";
-import { createDb, paths } from "../show/db";
+import { useCountdown } from "../show/countdown";
+import { createDb, paths, type Db } from "../show/db";
 import { followStage } from "../show/store";
 import {
   WILDCARDS,
@@ -108,7 +109,7 @@ export function ScreenApp() {
           <Lobby stage={stage} qr={qr} url={joinUrl} players={players} />
         )}
         {stage.scene === "game" && stage.game && (
-          <GameView config={config} game={stage.game} stage={stage} />
+          <GameView db={db} config={config} game={stage.game} stage={stage} />
         )}
         {stage.scene === "break" && (
           <div class="bs-center">
@@ -119,7 +120,7 @@ export function ScreenApp() {
         {stage.scene === "scores" && <Scores stage={stage} />}
         {stage.scene === "winner" && <Winner stage={stage} />}
         {stage.ask && stage.scene !== "lobby" && (
-          <AskView ask={stage.ask} answers={answers} stage={stage} />
+          <AskView db={db} ask={stage.ask} answers={answers} stage={stage} />
         )}
       </main>
 
@@ -153,16 +154,13 @@ export function ScreenApp() {
               class={`bs-player ${answering === i ? "on" : ""} side-${i}`}
               key={i}
             >
-              <div class="bs-pname">{p.name}</div>
-              <div class="bs-wild">
-                {WILDCARDS.map((w) => (
-                  <span
-                    key={w.id}
-                    class={p.wildcardsUsed.includes(w.id) ? "used" : ""}
-                  >
-                    {w.icon}
-                  </span>
-                ))}
+              <div class="bs-pname">
+                {p.name}
+                <div class="bs-wild">
+                  {Array.from({ length: WILDCARDS }, (_, n) => (
+                    <i key={n} class={n < p.wildcardsUsed ? "spent" : ""} />
+                  ))}
+                </div>
               </div>
               <div class="bs-ptotal">{p.total}</div>
             </div>
@@ -210,6 +208,7 @@ function Lobby(props: {
 }
 
 function GameView(props: {
+  db: Db;
   config: ReturnType<typeof loadConfig>;
   game: StageGame;
   stage: Stage;
@@ -231,6 +230,9 @@ function GameView(props: {
       <div class="bs-head">
         <span class="bs-title">{game.title}</span>
         <span class="bs-heading">{game.heading}</span>
+        {game.turn && !game.reveal && (
+          <TurnView db={props.db} turn={game.turn} />
+        )}
       </div>
 
       {game.kind === "spelling" && (
@@ -310,6 +312,21 @@ function GameView(props: {
   );
 }
 
+/** The contestant's clock: running, stopped, or out of time. */
+function TurnView(props: { db: Db; turn: NonNullable<StageGame["turn"]> }) {
+  const { endsAt, left } = props.turn;
+  const running = useCountdown(props.db, endsAt);
+  const s = endsAt ? running : Math.ceil(left / 1000);
+  if (s === null) return null;
+  return (
+    <span
+      class={`bs-turn ${s <= 5 ? "last" : ""} ${!endsAt && s ? "paused" : ""}`}
+    >
+      {s || "Temps!"}
+    </span>
+  );
+}
+
 function Marks(props: { game: StageGame; stage: Stage }) {
   return (
     <div class="bs-marks">
@@ -327,8 +344,15 @@ function Marks(props: { game: StageGame; stage: Stage }) {
   );
 }
 
-function AskView(props: { ask: StageAsk; answers: number; stage: Stage }) {
+function AskView(props: {
+  db: Db;
+  ask: StageAsk;
+  answers: number;
+  stage: Stage;
+}) {
   const { ask } = props;
+  const left = useCountdown(props.db, ask.phase === "open" ? ask.endsAt : 0);
+  const open = ask.phase === "open" && left !== 0;
   const r = ask.result;
   const who = ask.seat >= 0 ? props.stage.players[ask.seat]?.name : "";
   return (
@@ -347,13 +371,16 @@ function AskView(props: { ask: StageAsk; answers: number; stage: Stage }) {
           <div class="bs-ask-prompt">Quina cançó és? Títol i artista.</div>
         )}
 
-        {ask.phase === "open" && (
+        {open && left !== null && (
+          <div class={`bs-clock ${left <= 5 ? "last" : ""}`}>{left}</div>
+        )}
+        {open && (
           <div class="bs-ask-live">
             <span class="pulse">●</span> Responeu des del mòbil ·{" "}
             <b>{props.answers}</b> respostes
           </div>
         )}
-        {ask.phase === "closed" && (
+        {!open && ask.phase !== "revealed" && (
           <div class="bs-ask-live">Temps! {props.answers} respostes</div>
         )}
 

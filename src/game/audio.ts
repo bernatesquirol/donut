@@ -1,5 +1,8 @@
 import type { MatchEvent } from "./match";
 
+/** Every noise there is: the match's own, and the show's warning. */
+export type Cue = MatchEvent | "warning";
+
 /**
  * The cues, synthesised rather than loaded.
  *
@@ -57,7 +60,7 @@ export class Sfx {
   private remembered = 0.5;
 
   /** One noise per match event. Unknown events stay silent on purpose. */
-  cue(event: MatchEvent): void {
+  cue(event: Cue): void {
     switch (event) {
       // A confident two-note rise: the only cue the audience needs to read
       // from across a room.
@@ -131,6 +134,11 @@ export class Sfx {
           type: "sine",
           gain: 0.3,
         });
+        break;
+      // Ten seconds left on a clock: a bell, twice, over someone talking.
+      case "warning":
+        this.blip({ from: 1047, to: 1047, dur: 0.16, gain: 0.8 });
+        this.blip({ from: 1047, to: 1047, dur: 0.24, at: 0.22, gain: 0.8 });
         break;
       case "timeup":
         for (let i = 0; i < 3; i++) {

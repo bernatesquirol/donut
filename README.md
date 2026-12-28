@@ -60,8 +60,8 @@ open it.
 
 ## A whole show
 
-The programme is more than the donut: four games, ad breaks, three wildcards
-per contestant and a points table, read off a script. The three routes above
+The programme is more than the donut: four games, ad breaks, five public
+wildcards per contestant and a points table, read off a script. The three routes above
 it all are built around that script.
 
 **Preparation (`/admin` → Preparació).** Paste the episode script as it is,
@@ -93,12 +93,21 @@ marks wildcards, and corrects scores by hand. The donut runs the real console
 inside the admin page, keyboard and all. The admin's state is saved as it
 changes, so a reloaded tab carries on.
 
+**Clocks and sounds.** Each prova but the donut, which has its own, gives the
+contestants some seconds (0 for no limit). `T` starts the clock once the
+question is read, pauses it and carries on; a song starts it at the bell. A
+wildcard pauses it and a ruling ends it, but running out rules nothing: that is
+the admin's. Right, wrong, ten seconds left and time up each have a sound,
+built in until the preparation gives it a file or a YouTube link.
+
 **The public.** People scan the QR, type a name (it pops up on the big screen),
 and wait. When a contestant spends the public wildcard — or the donut's clock is
 stopped to ask the room — the question appears on every phone: a Catalan
 on-screen keyboard for spelling and the donut (the phone's own keyboard, with
 its dictionary, never opens), two text boxes for a song, two buttons for a
-quote. Answers are marked automatically ([`src/show/judge.ts`](src/show/judge.ts):
+quote. A countdown runs on every screen, for the seconds each prova gives the
+public in the preparation (0 for no limit), and the answers close when it ends.
+Answers are marked automatically ([`src/show/judge.ts`](src/show/judge.ts):
 exact spelling for Picalletres, forgiving for the rest), the admin can flip any
 group of identical answers, and _Mostrar el resultat_ puts the result on the
 big screen and the points on each name.

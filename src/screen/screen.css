@@ -180,14 +180,18 @@
   font-weight: 800;
 }
 .bs-wild {
-  font-size: 2.8vmin;
   display: flex;
-  gap: 0.5vw;
+  gap: 1vmin;
+  margin-top: 1vmin;
 }
-.bs-wild .used {
-  opacity: 0.2;
-  filter: grayscale(1);
-  text-decoration: line-through;
+.bs-wild i {
+  width: 4vmin;
+  height: 0.8vmin;
+  border-radius: 0.4vmin;
+  background: #3a4356;
+}
+.bs-wild i.spent {
+  background: #ff3b4e;
 }
 .bs-ptotal {
   font-size: 5vmin;
@@ -500,6 +504,30 @@
 .bs-ask-prompt {
   font-size: 4.4vmin;
   line-height: 1.3;
+}
+.bs-turn {
+  margin-left: auto;
+  font-size: 9vmin;
+  line-height: 1;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #e8c547;
+}
+.bs-turn.last {
+  color: #ff5c8a;
+}
+.bs-turn.paused {
+  opacity: 0.45;
+}
+.bs-clock {
+  font-size: 14vmin;
+  line-height: 1;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #e8c547;
+}
+.bs-clock.last {
+  color: #ff5c8a;
 }
 .bs-ask-live {
   font-size: 3.2vmin;

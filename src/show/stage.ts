@@ -10,6 +10,7 @@ import {
   type Stage,
   type StageGame,
 } from "./types";
+import { turnOf } from "./turn";
 
 /**
  * Points per seat that a game has produced, from what the admin ruled plus
@@ -71,6 +72,7 @@ function marksOf(game: GameItem, control: Control): [Mark[], Mark[]] {
 }
 
 function stageGame(game: GameItem, control: Control): StageGame {
+  const turn = turnOf(game, control);
   const base: StageGame = {
     kind: game.type,
     title: game.title || GAME_LABEL[game.type],
@@ -83,6 +85,7 @@ function stageGame(game: GameItem, control: Control): StageGame {
     marks: marksOf(game, control),
     reveal: null,
     room: "",
+    turn: turn && { endsAt: turn.endsAt, left: turn.left },
   };
   const p = progressOf(control, game);
 
@@ -186,7 +189,7 @@ export function stageOf(show: Show, control: Control, rev: number): Stage {
     players: show.players.map((name, i) => ({
       name,
       total: t[i],
-      wildcardsUsed: control.wildcards[i] ?? [],
+      wildcardsUsed: control.wildcards[i] ?? 0,
     })),
     game,
     breakLabel:
@@ -206,6 +209,7 @@ export function stageOf(show: Show, control: Control, rev: number): Stage {
           prompt: ask.prompt,
           options: ask.options,
           phase: ask.phase,
+          endsAt: ask.endsAt ?? 0,
           result: ask.phase === "revealed" ? ask.result : null,
         }
       : null,

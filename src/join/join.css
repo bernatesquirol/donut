@@ -79,25 +79,27 @@
   font-size: 15px;
   line-height: 1.4;
 }
-.ph-spinner {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: 3px solid #222836;
-  border-top-color: #2fbfa8;
-  animation: spin 1s linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 .ph-ask {
   flex: 1;
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding: 14px 12px 10px;
+}
+.ph-askhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ph-clock {
+  font-size: 34px;
+  line-height: 1;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #e8c547;
+}
+.ph-clock.last {
+  color: #ff5c8a;
 }
 .ph-kicker {
   font-size: 12px;
@@ -222,18 +224,6 @@
   font-weight: 400;
   letter-spacing: 0;
   color: #6b7686;
-}
-.kb-caret {
-  width: 2px;
-  height: 28px;
-  background: #2fbfa8;
-  margin-left: 2px;
-  animation: caret 1s steps(1) infinite;
-}
-@keyframes caret {
-  50% {
-    opacity: 0;
-  }
 }
 .kb-row {
   display: flex;

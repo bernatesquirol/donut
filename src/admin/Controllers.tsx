@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { loadConfig } from "../config";
 import { startConsole, type ConsoleHandle } from "../game/console";
+import { WARN_AT, type CuePlayer } from "../show/cues";
 import { SongPlayer, soundOf, type SoundState } from "../show/song";
 import type {
   AskExpected,
@@ -36,12 +37,16 @@ interface Common<G, P extends GameProgress> {
   openAsk: (spec: AskSpec) => void;
   /** A public question is already on screen. */
   asking: boolean;
-  /** Which seats still have their public wildcard. */
-  hasWildcard: [boolean, boolean];
+  /** Public wildcards each seat still has. */
+  wildcardsLeft: [number, number];
+  cues: CuePlayer;
 }
 
 /** Keys for a controller, ignored while typing in a field. */
-function useKeys(map: Record<string, () => void>, deps: unknown[]): void {
+export function useKeys(
+  map: Record<string, () => void>,
+  deps: unknown[],
+): void {
   useEffect(() => {
     function onKey(e: KeyboardEvent): void {
       const t = e.target as HTMLElement | null;
@@ -65,7 +70,7 @@ function useKeys(map: Record<string, () => void>, deps: unknown[]): void {
 
 function WildcardButtons(props: {
   players: [string, string];
-  hasWildcard: [boolean, boolean];
+  wildcardsLeft: [number, number];
   asking: boolean;
   only?: number;
   onAsk: (seat: number) => void;
@@ -77,11 +82,11 @@ function WildcardButtons(props: {
           <button
             key={s}
             class="wild"
-            disabled={props.asking || !props.hasWildcard[s]}
+            disabled={props.asking || props.wildcardsLeft[s] <= 0}
             onClick={() => props.onAsk(s)}
-            title={props.hasWildcard[s] ? "" : "Ja l'ha gastat"}
+            title={props.wildcardsLeft[s] > 0 ? "" : "Ja els ha gastat tots"}
           >
-            👥 Comodí del públic · {props.players[s]}
+            👥 Comodí del públic · {props.players[s]} ({props.wildcardsLeft[s]})
           </button>
         ),
       )}
@@ -167,7 +172,7 @@ export function SpellingControl(props: Common<SpellingGame, SpellingProgress>) {
       </div>
       <WildcardButtons
         players={show.players}
-        hasWildcard={props.hasWildcard}
+        wildcardsLeft={props.wildcardsLeft}
         asking={props.asking}
         only={item.seat}
         onAsk={(seat) =>
@@ -429,7 +434,7 @@ export function SongControl(props: Common<SongGame, SongProgress>) {
       </div>
       <WildcardButtons
         players={show.players}
-        hasWildcard={props.hasWildcard}
+        wildcardsLeft={props.wildcardsLeft}
         asking={props.asking}
         only={p.buzzed >= 0 ? p.buzzed : undefined}
         onAsk={(seat) =>
@@ -544,7 +549,7 @@ export function QuoteControl(props: Common<QuoteGame, QuoteProgress>) {
       </div>
       <WildcardButtons
         players={show.players}
-        hasWildcard={props.hasWildcard}
+        wildcardsLeft={props.wildcardsLeft}
         asking={props.asking}
         only={item.seat}
         onAsk={(seat) =>
@@ -580,7 +585,7 @@ export function QuoteControl(props: Common<QuoteGame, QuoteProgress>) {
 // --- El Donut ----------------------------------------------------------------
 
 export function DonutControl(props: Common<DonutGame, DonutProgress>) {
-  const { game, show } = props;
+  const { game, show, cues } = props;
   const host = useRef<HTMLDivElement>(null);
   const handle = useRef<ConsoleHandle | null>(null);
   const setProgress = useRef(props.setProgress);
@@ -602,6 +607,20 @@ export function DonutControl(props: Common<DonutGame, DonutProgress>) {
       config,
       doc,
       intro: "EL DONUT · CLICA O PREM QUALSEVOL TECLA PER COMENÇAR",
+      onCue: (event) => {
+        // The console ticks through its last seconds; one of them is the warning.
+        if (event === "tick") {
+          const ms = handle.current?.game.match.seat.remainingMs ?? 0;
+          if (Math.ceil(ms / 1000) !== WARN_AT) return false;
+          cues.play("warning");
+          return true;
+        }
+        if (event !== "correct" && event !== "wrong" && event !== "timeup")
+          return false;
+        if (!cues.custom(event)) return false;
+        cues.play(event);
+        return true;
+      },
       onState: (state) => {
         const correct: [number, number] = [
           state.seats[0]?.correct ?? 0,

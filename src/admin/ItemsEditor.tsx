@@ -184,7 +184,7 @@ export function SettingsEditor<T extends object>(props: {
   return (
     <div class="row">
       {fields.map(([name, f]) => (
-        <label key={name} class="field inline">
+        <label key={name} class="field inline" title={f.description}>
           <span>{f.title}</span>
           <Input
             schema={f}

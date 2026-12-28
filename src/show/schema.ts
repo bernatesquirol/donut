@@ -1,7 +1,9 @@
 import { newDoc } from "../doc/types";
 import {
+  ASK_SECONDS,
   GAME_LABEL,
   shortId,
+  TURN_SECONDS,
   type GameItem,
   type GameKind,
   type Show,
@@ -60,6 +62,24 @@ const points = (title: string): FieldSchema => ({
   default: 1,
 });
 
+const askSeconds: FieldSchema = {
+  type: "integer",
+  title: "Segons per respondre el públic",
+  description: "Compte enrere als mòbils i a la pantalla gran. 0: sense límit.",
+  minimum: 0,
+  default: ASK_SECONDS,
+};
+
+const turnSeconds = (seconds: number, description: string): FieldSchema => ({
+  type: "integer",
+  title: "Segons per respondre el concursant",
+  description: `${description} 0: sense límit.`,
+  minimum: 0,
+  default: seconds,
+});
+
+const STARTED = "Engega el temps des de Directe quan acabis de llegir.";
+
 const SEAT: FieldSchema = {
   type: "integer",
   title: "Qui",
@@ -74,7 +94,12 @@ export const SCHEMAS: Record<GameKind, ProvaSchema> = {
     noun: "paraula",
     settings: {
       type: "object",
-      properties: { title: TITLE, points: points("Punts per paraula") },
+      properties: {
+        title: TITLE,
+        points: points("Punts per paraula"),
+        turnSeconds: turnSeconds(TURN_SECONDS.spelling, STARTED),
+        askSeconds,
+      },
       required: [],
     },
     item: {
@@ -104,6 +129,8 @@ export const SCHEMAS: Record<GameKind, ProvaSchema> = {
         title: TITLE,
         points: points("Punts pel títol"),
         artistPoints: points("Punts extra per l'artista"),
+        turnSeconds: turnSeconds(TURN_SECONDS.song, "Comença quan algú pica."),
+        askSeconds,
       },
       required: [],
     },
@@ -156,7 +183,12 @@ export const SCHEMAS: Record<GameKind, ProvaSchema> = {
     noun: "frase",
     settings: {
       type: "object",
-      properties: { title: TITLE, points: points("Punts per encert") },
+      properties: {
+        title: TITLE,
+        points: points("Punts per encert"),
+        turnSeconds: turnSeconds(TURN_SECONDS.quote, STARTED),
+        askSeconds,
+      },
       required: [],
     },
     item: {
@@ -195,7 +227,11 @@ export const SCHEMAS: Record<GameKind, ProvaSchema> = {
     noun: "lletra",
     settings: {
       type: "object",
-      properties: { title: TITLE, points: points("Punts per lletra") },
+      properties: {
+        title: TITLE,
+        points: points("Punts per lletra"),
+        askSeconds,
+      },
       required: [],
     },
     item: {
