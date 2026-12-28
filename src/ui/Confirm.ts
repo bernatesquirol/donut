@@ -7,7 +7,7 @@ import {
   Text,
   TextStyle,
 } from "pixi.js";
-import { fonts, metrics, theme } from "../theme";
+import { fonts, metrics, theme, type Palette } from "../theme";
 
 /**
  * The only keys that mean yes, compared case-insensitively. Everything else
@@ -67,8 +67,8 @@ export class Confirm extends Container {
 
     this.titleText = label(24, theme.textBright, "700");
     this.detailText = label(13, theme.textDim, "600");
-    this.yes = new Choice(theme.danger, () => this.answer(true));
-    this.no = new Choice(theme.textDim, () => this.answer(false));
+    this.yes = new Choice("danger", () => this.answer(true));
+    this.no = new Choice("textDim", () => this.answer(false));
 
     this.addChild(this.backdrop, this.card);
     this.addChild(this.titleText, this.detailText, this.no, this.yes);
@@ -198,11 +198,11 @@ class Choice extends Container {
   private caption: Text;
 
   constructor(
-    private tone: number,
+    private tone: keyof Palette,
     onPick: () => void,
   ) {
     super();
-    this.caption = label(13, tone, "700");
+    this.caption = label(13, theme[tone], "700");
     this.addChild(this.bg, this.caption);
 
     this.eventMode = "static";
@@ -224,7 +224,7 @@ class Choice extends Container {
       .clear()
       .roundRect(0, 0, width, height, metrics.radius - 2)
       .fill({ color: theme.trackBg })
-      .stroke({ width: 1.5, color: this.tone, alignment: 0 });
+      .stroke({ width: 1.5, color: theme[this.tone], alignment: 0 });
 
     setSize(this.caption, clamp(height * 0.34, 11, 15));
     this.caption.position.set(width / 2, height / 2);

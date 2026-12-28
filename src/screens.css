@@ -1,18 +1,18 @@
 /**
- * Styles for the DOM screens — the creator and the published view. The pixi
- * side has its own palette in src/theme.ts; these colours are the same values
- * written out by hand, so change both together.
+ * Styles for the DOM screens — the creator and the published view. The
+ * colours are the variables in public/style.css; the pixi side has its own
+ * palettes in src/theme.ts.
  */
 
 .screen {
   max-width: 1180px;
   margin: 0 auto;
   padding: 20px 20px 80px;
-  color: #e8edf5;
+  color: var(--text);
 }
 
 .screen a {
-  color: #2fbfa8;
+  color: var(--accent);
 }
 
 .topbar {
@@ -25,7 +25,7 @@
   font-size: 15px;
   letter-spacing: 2px;
   font-weight: 700;
-  color: #2fbfa8;
+  color: var(--accent);
   margin: 0;
   flex: 1;
   text-transform: uppercase;
@@ -37,8 +37,8 @@
 }
 
 .card {
-  background: #12151c;
-  border: 1px solid #222836;
+  background: var(--panel);
+  border: 1px solid var(--line);
   border-radius: 12px;
   padding: 18px;
   margin-bottom: 16px;
@@ -48,7 +48,7 @@
   font-size: 11px;
   letter-spacing: 1.4px;
   font-weight: 600;
-  color: #6b7686;
+  color: var(--dim);
   text-transform: uppercase;
 }
 
@@ -58,7 +58,7 @@ label.field {
   display: block;
   margin-bottom: 12px;
   font-size: 12px;
-  color: #6b7686;
+  color: var(--dim);
 }
 label.field span {
   display: block;
@@ -69,23 +69,23 @@ input[type="text"],
 input[type="number"] {
   width: 100%;
   box-sizing: border-box;
-  background: #1a1f29;
-  border: 1px solid #2a3140;
+  background: var(--control);
+  border: 1px solid var(--control-line);
   border-radius: 8px;
-  color: #e8edf5;
+  color: var(--text);
   padding: 9px 10px;
   font: inherit;
   font-size: 13px;
 }
 input[type="text"]:focus,
 input[type="number"]:focus {
-  outline: 1px solid #2fbfa8;
-  border-color: #2fbfa8;
+  outline: 1px solid var(--accent);
+  border-color: var(--accent);
 }
 
 input[type="range"],
 input[type="checkbox"] {
-  accent-color: #2fbfa8;
+  accent-color: var(--accent);
 }
 input[type="checkbox"] {
   width: 16px;
@@ -100,31 +100,31 @@ input.num {
 }
 
 button {
-  background: #1a1f29;
-  border: 1px solid #2a3140;
+  background: var(--control);
+  border: 1px solid var(--control-line);
   border-radius: 8px;
-  color: #e8edf5;
+  color: var(--text);
   padding: 8px 13px;
   font: inherit;
   font-size: 13px;
   cursor: pointer;
 }
 button:hover:not(:disabled) {
-  border-color: #2fbfa8;
+  border-color: var(--accent);
 }
 button:disabled {
   opacity: 0.4;
   cursor: default;
 }
 button.primary {
-  background: #2fbfa8;
-  border-color: #2fbfa8;
-  color: #08120f;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
   font-weight: 600;
 }
 button.danger:hover {
-  border-color: #ff5c8a;
-  color: #ff5c8a;
+  border-color: var(--danger);
+  color: var(--danger);
 }
 button.sm {
   padding: 4px 8px;
@@ -134,7 +134,7 @@ button.link {
   background: none;
   border: none;
   padding: 0;
-  color: #2fbfa8;
+  color: var(--accent);
   font-size: 13px;
   text-align: left;
 }
@@ -145,15 +145,15 @@ button.link:hover {
 /* A file input styled as a button; the input itself is unstylable. */
 label.file-button {
   display: inline-block;
-  background: #1a1f29;
-  border: 1px solid #2a3140;
+  background: var(--control);
+  border: 1px solid var(--control-line);
   border-radius: 8px;
   padding: 8px 13px;
   font-size: 13px;
   cursor: pointer;
 }
 label.file-button:hover {
-  border-color: #2fbfa8;
+  border-color: var(--accent);
 }
 label.file-button input {
   display: none;
@@ -172,7 +172,7 @@ label.file-button input {
   min-width: 0;
 }
 .muted {
-  color: #6b7686;
+  color: var(--dim);
   font-size: 12px;
 }
 .muted code,
@@ -180,7 +180,7 @@ code.muted {
   font-size: 11px;
 }
 .error {
-  color: #ff5c8a;
+  color: var(--danger);
   font-size: 12px;
   margin-top: 8px;
 }
@@ -202,7 +202,7 @@ code.muted {
   align-items: center;
   gap: 10px;
   padding: 8px 0;
-  border-top: 1px solid #222836;
+  border-top: 1px solid var(--line);
 }
 .doc-list li:first-child {
   border-top: none;
@@ -225,9 +225,9 @@ button.tab {
   padding: 7px 15px;
 }
 button.tab.selected {
-  border-color: #2fbfa8;
-  background: #131a1e;
-  color: #2fbfa8;
+  border-color: var(--accent);
+  background: var(--accent-faint);
+  color: var(--accent);
 }
 
 /* --- the clue table ----------------------------------------------------- */
@@ -254,12 +254,12 @@ button.tab.selected {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: #12151c;
+  background: var(--panel);
   padding: 4px 6px 8px;
   font-size: 11px;
   letter-spacing: 0.6px;
   text-transform: uppercase;
-  color: #6b7686;
+  color: var(--dim);
 }
 .letter-head span:nth-child(4) {
   text-align: center;
@@ -271,13 +271,13 @@ button.tab.selected {
   border: 1px solid transparent;
 }
 .letter-row.selected {
-  border-color: #2fbfa8;
-  background: #131a1e;
+  border-color: var(--accent);
+  background: var(--accent-faint);
 }
 /* No clue written means the letter is present but out of play; the game skips
    it, so the form should not pretend otherwise. */
 .letter-row.blank input.letter {
-  color: #39404e;
+  color: var(--faint);
   border-style: dashed;
 }
 .letter-row input[type="checkbox"] {
@@ -314,7 +314,7 @@ input.letter {
   aspect-ratio: 16 / 9;
   border-radius: 12px;
   overflow: hidden;
-  background: #0b0d11;
+  background: var(--bg);
   touch-action: none;
 }
 /* The published view gives it more height: nothing else is on that page. */
@@ -352,10 +352,10 @@ input.letter {
 textarea.paste-box {
   width: 100%;
   box-sizing: border-box;
-  background: #1a1f29;
-  border: 1px solid #2a3140;
+  background: var(--control);
+  border: 1px solid var(--control-line);
   border-radius: 8px;
-  color: #e8edf5;
+  color: var(--text);
   padding: 10px;
   font: inherit;
   font-size: 13px;
@@ -363,8 +363,8 @@ textarea.paste-box {
   resize: vertical;
 }
 textarea.paste-box:focus {
-  outline: 1px solid #2fbfa8;
-  border-color: #2fbfa8;
+  outline: 1px solid var(--accent);
+  border-color: var(--accent);
 }
 
 /* What the paste was understood to say, before anything is written. */
@@ -372,7 +372,7 @@ textarea.paste-box:focus {
   max-height: 32vh;
   overflow-y: auto;
   margin-top: 12px;
-  border: 1px solid #222836;
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 6px;
 }
@@ -387,16 +387,16 @@ textarea.paste-box:focus {
 .paste-letter {
   font-weight: 700;
   letter-spacing: 1px;
-  color: #2fbfa8;
+  color: var(--accent);
   text-align: center;
 }
 /* A row with no answer still plays; the host just has nothing to check it
    against, and that is worth seeing before it is written. */
 .paste-row.blank .paste-letter {
-  color: #6b7686;
+  color: var(--dim);
 }
 .paste-clue {
-  color: #e8edf5;
+  color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -404,5 +404,5 @@ textarea.paste-box:focus {
 
 .paste-said {
   margin: 10px 0 0;
-  color: #2fbfa8;
+  color: var(--accent);
 }

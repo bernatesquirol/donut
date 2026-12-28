@@ -126,7 +126,7 @@ export class Toggle extends Container {
         y + r,
         Math.max(4, knobR),
       )
-      .fill({ color: this.value ? 0x08120f : theme.textDim });
+      .fill({ color: this.value ? theme.onAccent : theme.textDim });
 
     this.labelText.style.fill = this.value ? theme.textBright : theme.textDim;
   }

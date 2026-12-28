@@ -1,6 +1,7 @@
 import { Application } from "pixi.js";
 import type { AppConfig } from "../config";
 import { theme } from "../theme";
+import { followTheme } from "./repaint";
 import { Scene } from "./Scene";
 
 export interface BoardHandle {
@@ -47,6 +48,7 @@ export async function createBoard(
   }
   apply();
 
+  const unfollow = followTheme(app);
   const observer = new ResizeObserver(apply);
   observer.observe(host);
 
@@ -55,6 +57,7 @@ export async function createBoard(
     scene,
     onFrame: () => {},
     destroy() {
+      unfollow();
       observer.disconnect();
       app.destroy({ removeView: true }, { children: true });
     },

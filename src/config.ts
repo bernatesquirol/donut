@@ -15,6 +15,21 @@ import qs from "qs";
  * moment you give it a default.
  */
 export const DEFAULT_CONFIG = {
+  /**
+   * "light" or "dark": how each site looks until somebody presses its sun or
+   * moon, which that browser then remembers. ?theme.screen=dark in a link
+   * beats what was remembered.
+   */
+  theme: {
+    /** The big screen. */
+    screen: "light",
+    /** Preparing and running the show, donut included. */
+    admin: "light",
+    /** The public's phones. */
+    join: "dark",
+    /** The host's console, the contestants' screens, the creator, `/view`. */
+    other: "dark",
+  },
   game: {
     /**
      * Seconds on each contestant's clock, overriding whatever the document

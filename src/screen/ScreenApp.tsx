@@ -15,6 +15,7 @@ import {
   type StageGame,
 } from "../show/types";
 import { DonutBoard } from "./DonutBoard";
+import { Fit } from "./Fit";
 
 /**
  * Route `/screen`: what the room sees, projected behind the stage.
@@ -112,10 +113,10 @@ export function ScreenApp() {
           <GameView db={db} config={config} game={stage.game} stage={stage} />
         )}
         {stage.scene === "break" && (
-          <div class="bs-center">
+          <Fit class="bs-center">
             <div class="bs-kicker">PUBLICITAT</div>
-            <div class="bs-huge">{stage.breakLabel}</div>
-          </div>
+            <div class="fit-word bs-huge">{stage.breakLabel}</div>
+          </Fit>
         )}
         {stage.scene === "scores" && <Scores stage={stage} />}
         {stage.scene === "winner" && <Winner stage={stage} />}
@@ -155,7 +156,7 @@ export function ScreenApp() {
               key={i}
             >
               <div class="bs-pname">
-                {p.name}
+                <div class="bs-name">{p.name}</div>
                 <div class="bs-wild">
                   {Array.from({ length: WILDCARDS }, (_, n) => (
                     <i key={n} class={n < p.wildcardsUsed ? "spent" : ""} />
@@ -183,8 +184,8 @@ function Lobby(props: {
   const newest = new Set(names.slice(-3).map(([id]) => id));
   return (
     <div class="bs-lobby">
-      <div class="bs-lobby-left">
-        <div class="bs-logo">{props.stage.title || "EL DONUT"}</div>
+      <Fit class="bs-lobby-left">
+        <div class="fit-word bs-logo">{props.stage.title || "EL DONUT"}</div>
         <div class="bs-vs">
           <span>{props.stage.players[0]?.name}</span>
           <i>vs</i>
@@ -197,7 +198,7 @@ function Lobby(props: {
             </span>
           ))}
         </div>
-      </div>
+      </Fit>
       <div class="bs-lobby-right">
         <div class="bs-qr big" dangerouslySetInnerHTML={{ __html: props.qr }} />
         <div class="bs-url big">{props.url.replace(/^https?:\/\//, "")}</div>
@@ -236,10 +237,10 @@ function GameView(props: {
       </div>
 
       {game.kind === "spelling" && (
-        <div class="bs-card">
+        <Fit class="bs-card">
           {who && <div class="bs-who">{who}</div>}
           {reveal ? (
-            <div class={`bs-word ${reveal.result}`}>
+            <div class={`fit-word bs-word ${reveal.result}`}>
               {reveal.answer.toUpperCase()}
               <span class="bs-mark">
                 {reveal.result === "correct"
@@ -252,14 +253,16 @@ function GameView(props: {
           ) : null}
           <div class={`bs-def ${reveal ? "small" : ""}`}>{game.text}</div>
           <Marks game={game} stage={stage} />
-        </div>
+        </Fit>
       )}
 
       {game.kind === "song" && (
-        <div class="bs-card">
+        <Fit class="bs-card">
           {reveal ? (
             <div class="bs-song">
-              <div class={`bs-word ${reveal.result}`}>{reveal.answer}</div>
+              <div class={`fit-word bs-word ${reveal.result}`}>
+                {reveal.answer}
+              </div>
               <div class="bs-detail">{reveal.detail}</div>
               {reveal.blurb && <div class="bs-blurb">{reveal.blurb}</div>}
               {reveal.chosen >= 0 && reveal.result === "correct" && (
@@ -277,7 +280,9 @@ function GameView(props: {
                 ))}
               </div>
               {game.buzzed >= 0 ? (
-                <div class="bs-buzz">🔔 {stage.players[game.buzzed]?.name}</div>
+                <div class="fit-word bs-buzz">
+                  🔔 {stage.players[game.buzzed]?.name}
+                </div>
               ) : (
                 <div class="bs-def small">
                   {game.playing ? "Escolteu…" : "Qui la sap?"}
@@ -285,11 +290,11 @@ function GameView(props: {
               )}
             </>
           )}
-        </div>
+        </Fit>
       )}
 
       {game.kind === "quote" && (
-        <div class="bs-card">
+        <Fit class="bs-card">
           {who && <div class="bs-who">{who}</div>}
           <div class="bs-quote">“{game.text}”</div>
           <div class="bs-options">
@@ -306,7 +311,7 @@ function GameView(props: {
           </div>
           {reveal?.detail && <div class="bs-detail">{reveal.detail}</div>}
           <Marks game={game} stage={stage} />
-        </div>
+        </Fit>
       )}
     </div>
   );
@@ -363,7 +368,7 @@ function AskView(props: {
   const who = ask.seat >= 0 ? props.stage.players[ask.seat]?.name : "";
   return (
     <div class="bs-ask">
-      <div class="bs-ask-inner">
+      <Fit class="bs-ask-inner">
         <div class="bs-kicker">
           👥 PREGUNTA AL PÚBLIC{who ? ` · COMODÍ DE ${who.toUpperCase()}` : ""}
         </div>
@@ -428,7 +433,7 @@ function AskView(props: {
         {!r && v && turn && <TurnView db={props.db} turn={turn} />}
         {r && ask.kind !== "quote" && (
           <div class="bs-ask-result">
-            <div class="bs-word correct">{r.answer}</div>
+            <div class="fit-word bs-word correct">{r.answer}</div>
             {r.detail && <div class="bs-detail">{r.detail}</div>}
             <div class="bs-ask-live">
               {r.correct} de {r.total} l'han encertada
@@ -443,7 +448,7 @@ function AskView(props: {
             </ul>
           </div>
         )}
-      </div>
+      </Fit>
     </div>
   );
 }
@@ -451,7 +456,7 @@ function AskView(props: {
 function Scores(props: { stage: Stage }) {
   const { stage } = props;
   return (
-    <div class="bs-center">
+    <Fit class="bs-center">
       <div class="bs-kicker">RECOMPTE FINAL</div>
       <table class="bs-table">
         <thead>
@@ -476,7 +481,7 @@ function Scores(props: { stage: Stage }) {
           </tr>
         </tbody>
       </table>
-    </div>
+    </Fit>
   );
 }
 
@@ -484,16 +489,16 @@ function Winner(props: { stage: Stage }) {
   const { stage } = props;
   if (!stage.winnerRevealed) {
     return (
-      <div class="bs-center">
+      <Fit class="bs-center">
         <div class="bs-kicker">EL JURAT HA DELIBERAT</div>
-        <div class="bs-huge suspense">I el guanyador és…</div>
-      </div>
+        <div class="fit-word bs-huge suspense">I el guanyador és…</div>
+      </Fit>
     );
   }
   const draw = stage.winner === 2;
   const p = stage.players[stage.winner];
   return (
-    <div class="bs-center winner">
+    <>
       <div class="confetti">
         {Array.from({ length: 80 }, (_, i) => (
           <i
@@ -506,18 +511,20 @@ function Winner(props: { stage: Stage }) {
                 "#ff5c8a",
                 "#e8c547",
                 "#6aa8ff",
-                "#ffffff",
+                "var(--text)",
               ][i % 5],
             }}
           />
         ))}
       </div>
-      <div class="bs-kicker">{draw ? "" : "🏆 GUANYADOR"}</div>
-      <div class="bs-huge win">{draw ? "EMPAT!" : p?.name}</div>
-      <div class="bs-sub">
-        {stage.players[0]?.name} {stage.players[0]?.total} ·{" "}
-        {stage.players[1]?.name} {stage.players[1]?.total}
-      </div>
-    </div>
+      <Fit class="bs-center">
+        <div class="bs-kicker">{draw ? "" : "🏆 GUANYADOR"}</div>
+        <div class="fit-word bs-huge win">{draw ? "EMPAT!" : p?.name}</div>
+        <div class="bs-sub">
+          {stage.players[0]?.name} {stage.players[0]?.total} ·{" "}
+          {stage.players[1]?.name} {stage.players[1]?.total}
+        </div>
+      </Fit>
+    </>
   );
 }

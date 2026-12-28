@@ -449,6 +449,11 @@ you can tune a build you already deployed:
 /?game.timeLimit=30&game.strikes=2&game.showAnswer=off&game.volume=0
 ```
 
+`theme` says whether each site starts light or dark: `screen` and `admin`
+light, `join` and the `other` ones dark. Every site has a sun or moon button
+to switch, and that browser remembers it; `?theme.join=light` in a link beats
+both.
+
 `game.timeLimit` overrides the document, which is how you run a short round
 without re-authoring one. Unknown keys warn and fall back to the default.
 

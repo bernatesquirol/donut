@@ -1,4 +1,5 @@
-import { startRouter, type Route } from "./router";
+import { normalisePath, startRouter, type Route } from "./router";
+import { startTheme } from "./themeSwitch";
 
 /**
  * Four surfaces, four bundles:
@@ -43,5 +44,6 @@ const routes: Route[] = [
 
 const game: Route = { path: "/", load: () => import("./game/mount") };
 
+startTheme(normalisePath(window.location.pathname));
 const root = document.getElementById("app")!;
 startRouter(root, routes, game);

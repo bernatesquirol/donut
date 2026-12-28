@@ -8,9 +8,37 @@
   grid-template-columns: minmax(0, 1fr) 19vw;
   grid-template-rows: minmax(0, 1fr) auto;
   grid-template-areas: "main side" "foot side";
-  background: radial-gradient(ellipse at 30% 20%, #151b26 0%, #0b0d11 70%);
-  color: #e8edf5;
+  background: radial-gradient(ellipse at 30% 20%, var(--bg-glow) 0%, var(--bg) 70%);
+  color: var(--text);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overflow-wrap: break-word;
+}
+
+/* A panel that shrinks what is in it until it fits. See Fit.tsx. */
+.fit {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  align-self: stretch;
+  overflow: hidden;
+}
+.fit-inner {
+  box-sizing: border-box;
+  transform-origin: 0 0;
+}
+.fit-inner > * {
+  min-width: 0;
+  max-width: 100%;
+}
+/* Whole words only, so that a long one is seen to need smaller letters. */
+.fit-word {
+  align-self: stretch;
+  line-height: 1.1;
+  text-align: center;
+  overflow-wrap: normal;
+}
+.fit-word.broken {
+  overflow-wrap: anywhere;
 }
 .bs.scene-lobby,
 .bs.scene-winner {
@@ -33,42 +61,43 @@
 }
 .bs-side {
   grid-area: side;
-  border-left: 1px solid #222836;
-  padding: 2vh 1.2vw;
+  border-left: 1px solid var(--line);
+  /* Room at the foot for the theme button. */
+  padding: 2vh 1.2vw 52px;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 1vh;
   overflow: hidden;
-  background: #0d1016;
+  background: var(--side);
 }
 .bs-players {
   grid-area: foot;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 1.5vw;
   padding: 1.5vh 2vw 2vh;
 }
 
 .bs-logo {
-  font-size: 9vmin;
+  font-size: calc(9vmin * var(--fit, 1));
   font-weight: 900;
   letter-spacing: 0.4vmin;
-  color: #2fbfa8;
+  color: var(--accent);
 }
 .bs-sub {
   font-size: 2.6vmin;
-  color: #9aa5b5;
+  color: var(--soft);
   margin-top: 2vh;
 }
 .bs-kicker {
   font-size: 2.2vmin;
   letter-spacing: 0.5vmin;
   font-weight: 800;
-  color: #e8c547;
+  color: var(--gold);
 }
 .bs-huge {
-  font-size: 10vmin;
+  font-size: calc(10vmin * var(--fit, 1));
   font-weight: 900;
   line-height: 1.05;
   text-align: center;
@@ -95,14 +124,14 @@
 .bs-url {
   text-align: center;
   font-size: 1.6vmin;
-  color: #9aa5b5;
+  color: var(--soft);
   word-break: break-all;
 }
 .bs-count {
   text-align: center;
   font-size: 2.2vmin;
   font-weight: 800;
-  color: #2fbfa8;
+  color: var(--accent);
 }
 .bs-board {
   margin: 1vh 0 0;
@@ -115,12 +144,12 @@
   display: flex;
   gap: 0.6vw;
   padding: 0.6vh 0;
-  border-top: 1px solid #1b202b;
+  border-top: 1px solid var(--line-soft);
   counter-increment: pos;
 }
 .bs-board li::before {
   content: counter(pos);
-  color: #6b7686;
+  color: var(--dim);
   width: 2.2vmin;
 }
 .bs-board li span {
@@ -130,7 +159,7 @@
   white-space: nowrap;
 }
 .bs-board li b {
-  color: #e8c547;
+  color: var(--gold);
 }
 .bs-arrivals {
   margin-top: auto;
@@ -139,8 +168,11 @@
   gap: 0.6vh;
 }
 .bs-arrival {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 2vmin;
-  color: #2fbfa8;
+  color: var(--accent);
   animation: arrive 7s ease forwards;
 }
 @keyframes arrive {
@@ -166,18 +198,24 @@
   gap: 1.5vw;
   padding: 1.4vh 1.6vw;
   border-radius: 1.4vmin;
-  background: #12151c;
-  border: 0.3vmin solid #222836;
+  background: var(--panel);
+  border: 0.3vmin solid var(--line);
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 .bs-player.on {
-  border-color: #2fbfa8;
+  border-color: var(--accent);
   box-shadow: 0 0 3vmin rgba(47, 191, 168, 0.35);
 }
 .bs-pname {
   flex: 1;
+  min-width: 0;
   font-size: 3.4vmin;
   font-weight: 800;
+}
+.bs-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .bs-wild {
   display: flex;
@@ -188,15 +226,15 @@
   width: 4vmin;
   height: 0.8vmin;
   border-radius: 0.4vmin;
-  background: #3a4356;
+  background: var(--spare);
 }
 .bs-wild i.spent {
-  background: #ff3b4e;
+  background: var(--spent);
 }
 .bs-ptotal {
   font-size: 5vmin;
   font-weight: 900;
-  color: #2fbfa8;
+  color: var(--accent);
   min-width: 6vmin;
   text-align: right;
 }
@@ -205,8 +243,10 @@
 
 .bs-lobby {
   flex: 1;
+  min-height: 0;
   display: grid;
-  grid-template-columns: 1.3fr 1fr;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   gap: 4vw;
   padding: 6vh 5vw;
   align-items: center;
@@ -214,11 +254,12 @@
 .bs-lobby-left {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 4vh;
-  min-height: 0;
 }
 .bs-lobby .bs-logo {
-  font-size: 13vmin;
+  text-align: left;
+  font-size: calc(13vmin * var(--fit, 1));
 }
 .bs-vs {
   font-size: 5vmin;
@@ -229,7 +270,7 @@
   flex-wrap: wrap;
 }
 .bs-vs i {
-  color: #e8c547;
+  color: var(--gold);
   font-size: 3vmin;
 }
 .bs-cloud {
@@ -240,16 +281,21 @@
   overflow: hidden;
 }
 .bs-cloud span {
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 2.6vmin;
   padding: 0.6vh 1.2vw;
   border-radius: 999px;
-  background: #161b25;
-  border: 1px solid #222836;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
   animation: pop 0.5s ease;
 }
 .bs-cloud span.new {
-  border-color: #2fbfa8;
-  color: #2fbfa8;
+  border-color: var(--accent);
+  color: var(--accent);
 }
 @keyframes pop {
   0% {
@@ -257,7 +303,7 @@
     opacity: 0;
   }
   70% {
-    transform: scale(1.15);
+    transform: scale(1.04);
   }
   100% {
     transform: none;
@@ -271,11 +317,11 @@
   gap: 2vh;
 }
 .bs-qr.big {
-  width: min(36vw, 62vh);
+  width: min(100%, 36vw, 58vh);
 }
 .bs-url.big {
   font-size: 2.8vmin;
-  color: #e8edf5;
+  color: var(--text);
 }
 .bs-count.big {
   font-size: 3.4vmin;
@@ -309,17 +355,19 @@
   gap: 2vw;
 }
 .bs-title {
+  min-width: 0;
   font-size: 4vmin;
   font-weight: 900;
-  color: #2fbfa8;
+  color: var(--accent);
   text-transform: uppercase;
   letter-spacing: 0.3vmin;
 }
 .bs-heading {
+  min-width: 0;
   font-size: 2.4vmin;
   font-weight: 800;
   letter-spacing: 0.3vmin;
-  color: #9aa5b5;
+  color: var(--soft);
 }
 .bs-card {
   flex: 1;
@@ -334,7 +382,7 @@
 .bs-who {
   font-size: 3vmin;
   font-weight: 800;
-  color: #e8c547;
+  color: var(--gold);
   text-transform: uppercase;
   letter-spacing: 0.4vmin;
 }
@@ -345,19 +393,19 @@
 }
 .bs-def.small {
   font-size: 3vmin;
-  color: #9aa5b5;
+  color: var(--soft);
 }
 .bs-word {
-  font-size: 11vmin;
+  font-size: calc(11vmin * var(--fit, 1));
   font-weight: 900;
-  letter-spacing: 0.6vmin;
+  letter-spacing: 0.05em;
   animation: pop 0.5s ease;
 }
 .bs-word.correct {
-  color: #2fbfa8;
+  color: var(--accent);
 }
 .bs-word.wrong {
-  color: #ff5c8a;
+  color: var(--danger);
 }
 .bs-mark {
   margin-left: 2vw;
@@ -369,19 +417,20 @@
 .bs-blurb {
   font-size: 2.8vmin;
   line-height: 1.4;
-  color: #c3ccd8;
+  color: var(--text-2);
   max-width: 60vw;
 }
 .bs-song {
+  align-self: stretch;
   display: flex;
   flex-direction: column;
   gap: 2.5vh;
   align-items: center;
 }
 .bs-buzz {
-  font-size: 8vmin;
+  font-size: calc(8vmin * var(--fit, 1));
   font-weight: 900;
-  color: #e8c547;
+  color: var(--gold);
   animation: pop 0.4s ease;
 }
 .bs-eq {
@@ -394,7 +443,7 @@
   width: 2.2vw;
   height: 8%;
   border-radius: 0.6vmin;
-  background: #2fbfa8;
+  background: var(--accent);
   opacity: 0.35;
 }
 .bs-eq.on span {
@@ -417,62 +466,71 @@
 }
 .bs-options {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 3vw;
 }
 .bs-option {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   font-size: 3.8vmin;
   font-weight: 700;
   padding: 2vh 3vw;
   border-radius: 1.6vmin;
-  border: 0.4vmin solid #2a3140;
-  background: #12151c;
+  border: 0.4vmin solid var(--control-line);
+  background: var(--panel);
   transition: all 0.3s;
 }
 .bs-option b {
-  color: #e8c547;
+  color: var(--gold);
   margin-right: 1vw;
 }
 .bs-option.chosen {
-  border-color: #ff5c8a;
+  border-color: var(--danger);
 }
 .bs-option.right {
-  border-color: #2fbfa8;
-  background: #123530;
+  border-color: var(--accent);
+  background: var(--accent-bg);
 }
 .bs-marks {
   display: flex;
-  gap: 5vw;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2vh 5vw;
 }
 .bs-markrow {
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
   gap: 0.6vw;
   align-items: center;
   font-size: 2.2vmin;
 }
 .bs-markrow span {
   margin-right: 0.8vw;
-  color: #9aa5b5;
+  color: var(--soft);
 }
 .bs-markrow i {
   font-style: normal;
   width: 3.4vmin;
   height: 3.4vmin;
   border-radius: 50%;
-  border: 0.3vmin solid #2a3140;
+  border: 0.3vmin solid var(--control-line);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 2vmin;
 }
 .bs-markrow i.correct {
-  background: #2fbfa8;
-  border-color: #2fbfa8;
-  color: #08120f;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
 }
 .bs-markrow i.wrong {
-  background: #ff5c8a;
-  border-color: #ff5c8a;
-  color: #2a0612;
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--on-danger);
 }
 
 /* --- the public's turn ------------------------------------------------------ */
@@ -484,7 +542,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(ellipse at 50% 30%, #151b26 0%, #0b0d11 75%);
+  background: radial-gradient(ellipse at 50% 30%, var(--bg-glow) 0%, var(--bg) 75%);
   animation: fade 0.3s ease;
 }
 @keyframes fade {
@@ -496,25 +554,26 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 3vh;
   text-align: center;
   padding: 4vh 4vw;
-  max-width: 70vw;
 }
 .bs-ask-prompt {
   font-size: 4.4vmin;
   line-height: 1.3;
 }
 .bs-turn {
+  white-space: nowrap;
   margin-left: auto;
   font-size: 9vmin;
   line-height: 1;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: #e8c547;
+  color: var(--gold);
 }
 .bs-turn.last {
-  color: #ff5c8a;
+  color: var(--danger);
 }
 .bs-turn.paused {
   opacity: 0.45;
@@ -524,21 +583,21 @@
   line-height: 1;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: #e8c547;
+  color: var(--gold);
 }
 .bs-clock.last {
-  color: #ff5c8a;
+  color: var(--danger);
 }
 .bs-ask-live {
   font-size: 3.2vmin;
-  color: #9aa5b5;
+  color: var(--soft);
 }
 .bs-ask-live b {
-  color: #e8edf5;
+  color: var(--text);
   font-size: 5vmin;
 }
 .pulse {
-  color: #ff5c8a;
+  color: var(--danger);
   animation: blink 1s infinite;
 }
 @keyframes blink {
@@ -554,9 +613,9 @@
 }
 .bs-bar {
   position: relative;
-  height: 8vh;
+  min-height: 8vh;
   border-radius: 1.2vmin;
-  background: #161b25;
+  background: var(--panel-2);
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -564,11 +623,11 @@
 .bs-bar .fill {
   position: absolute;
   inset: 0 auto 0 0;
-  background: #39404e;
+  background: var(--faint);
   transition: width 1.2s ease;
 }
 .bs-bar.right .fill {
-  background: #2fbfa8;
+  background: var(--bar-right);
 }
 .bs-bar .label,
 .bs-bar .pct {
@@ -578,11 +637,16 @@
   font-weight: 800;
   padding: 0 2vw;
 }
+.bs-bar .pct {
+  white-space: nowrap;
+}
 .bs-bar .label {
   flex: 1;
+  min-width: 0;
   text-align: left;
 }
 .bs-ask-result {
+  align-self: stretch;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -599,14 +663,16 @@
   font-size: 2.4vmin;
 }
 .bs-top li {
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 0.8vh 1.4vw;
-  border-radius: 999px;
-  border: 1px solid #ff5c8a;
-  color: #ffb3c8;
+  border-radius: 3vmin;
+  border: 1px solid var(--danger);
+  color: var(--danger-soft);
 }
 .bs-top li.right {
-  border-color: #2fbfa8;
-  color: #2fbfa8;
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 /* Before the reveal: bigger, and no colour that gives anything away. */
@@ -614,11 +680,11 @@
   font-size: 3.6vmin;
 }
 .bs-top.votes li {
-  border-color: #39404e;
-  color: #e8edf5;
+  border-color: var(--faint);
+  color: var(--text);
 }
 .bs-top.votes b {
-  color: #e8c547;
+  color: var(--gold);
 }
 .bs-ask .bs-turn {
   margin-left: 0;
@@ -634,29 +700,29 @@
 .bs-table th {
   font-size: 3.4vmin;
   padding: 1.5vh 2vw;
-  color: #e8c547;
+  color: var(--gold);
 }
 .bs-table td {
   padding: 1.4vh 2vw;
-  border-top: 1px solid #222836;
+  border-top: 1px solid var(--line);
   text-align: center;
 }
 .bs-table td:first-child {
   text-align: left;
-  color: #9aa5b5;
+  color: var(--soft);
 }
 .bs-table tr.total td {
   font-size: 5vmin;
   font-weight: 900;
-  color: #2fbfa8;
-  border-top: 0.4vmin solid #2fbfa8;
+  color: var(--accent);
+  border-top: 0.4vmin solid var(--accent);
 }
 .suspense {
   animation: blink 1.4s infinite;
 }
 .bs-huge.win {
-  font-size: 16vmin;
-  color: #e8c547;
+  font-size: calc(16vmin * var(--fit, 1));
+  color: var(--gold);
   animation: pop 0.8s ease;
   text-shadow: 0 0 4vmin rgba(232, 197, 71, 0.5);
 }

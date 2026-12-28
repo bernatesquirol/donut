@@ -159,7 +159,7 @@ export class Selector extends Container {
 
     this.itemTexts.forEach((t, i) => {
       t.style.fontSize = fontSize;
-      t.style.fill = i === this.index ? 0x08120f : theme.textDim;
+      t.style.fill = i === this.index ? theme.onAccent : theme.textDim;
       t.position.set(i * seg + seg / 2, top + h / 2);
     });
   }

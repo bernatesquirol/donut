@@ -8,7 +8,7 @@ import {
 import type { AppConfig } from "../config";
 import { fonts, metrics, theme } from "../theme";
 import { QuestionPanel } from "./QuestionPanel";
-import { Rosco } from "./Rosco";
+import { Rosco, shrink } from "./Rosco";
 import type { MatchView, QuestionRole, QuestionView } from "./view";
 
 /** Which letter, on whose donut, a pointer landed on. */
@@ -178,6 +178,7 @@ export class Scene extends Container {
   setTitle(title: string): void {
     this.title = (title || "Untitled").toUpperCase();
     this.topLeft.text = this.title;
+    this.fitBar();
   }
 
   /** The match. Called on every change, not every frame. */
@@ -292,7 +293,6 @@ export class Scene extends Container {
     this.topMid.position.set(this.w / 2, topH / 2);
     this.topRight.position.set(this.w - pad, topH / 2);
     this.topRight.text = this.hint;
-    setSize(this.topMid, clamp(this.h * 0.026, 12, 20));
     // Whose turn it is has to be readable at any width; the title and the
     // help hint are the two that give way when the bar gets crowded.
     this.topLeft.visible = this.w >= 860;
@@ -307,6 +307,21 @@ export class Scene extends Container {
     // Reads which side of the stage each donut ended up on, so it waits for
     // whichever `place*` ran above to have put them there.
     this.writeStatus();
+  }
+
+  /** The three texts of the top bar, none reaching the next. */
+  private fitBar(): void {
+    if (this.w <= 0) return;
+    const pad = metrics.panelPad;
+    const sides = this.topLeft.visible || this.topRight.visible;
+    shrink(
+      this.topMid,
+      clamp(this.h * 0.026, 12, 20),
+      sides ? this.w * 0.46 : this.w - pad * 2,
+    );
+    const side = this.w * 0.27 - pad * 2;
+    shrink(this.topLeft, 12, side);
+    shrink(this.topRight, 12, side);
   }
 
   /** The middle of the top bar: who is up, which side they are, the clock. */
@@ -326,6 +341,7 @@ export class Scene extends Container {
         : view.running
           ? theme.textBright
           : theme.warn;
+    this.fitBar();
   }
 
   // --- the column layout ------------------------------------------------
@@ -697,9 +713,4 @@ function text(
   });
   t.anchor.set(align === "left" ? 0 : align === "right" ? 1 : 0.5, 0.5);
   return t;
-}
-
-function setSize(t: Text, size: number): void {
-  if (t.style.fontSize === size) return;
-  t.style.fontSize = size;
 }

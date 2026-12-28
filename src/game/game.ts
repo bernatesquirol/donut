@@ -3,6 +3,7 @@ import type { AppConfig } from "../config";
 import { timeLimitOf, type GameDoc } from "../doc/types";
 import { theme } from "../theme";
 import { Match, type MatchOptions, type MatchState } from "./match";
+import { followTheme } from "./repaint";
 import { Scene, type SceneTap } from "./Scene";
 import { redactionFor, viewOf, type Redaction } from "./view";
 
@@ -109,6 +110,7 @@ export async function createGame(
   }
   apply();
 
+  const unfollow = followTheme(app);
   const observer = new ResizeObserver(apply);
   observer.observe(host);
 
@@ -137,6 +139,7 @@ export async function createGame(
       apply();
     },
     destroy() {
+      unfollow();
       observer.disconnect();
       // removeView tears the canvas out of the DOM with the renderer.
       app.destroy({ removeView: true }, { children: true });

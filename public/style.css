@@ -1,9 +1,85 @@
+/* Every colour of the DOM screens. The donut's own are in src/theme.ts. */
+:root {
+    color-scheme: dark;
+    --bg: #0b0d11;
+    --bg-glow: #151b26;
+    --side: #0d1016;
+    --panel: #12151c;
+    --panel-2: #161b25;
+    --control: #1a1f29;
+    --line: #222836;
+    --line-soft: #1b202b;
+    --control-line: #2a3140;
+    --faint: #39404e;
+    --spare: #3a4356;
+    --text: #e8edf5;
+    --text-2: #c3ccd8;
+    --soft: #9aa5b5;
+    --dim: #6b7686;
+    --accent: #2fbfa8;
+    --on-accent: #08120f;
+    --accent-bg: #123530;
+    --accent-tint: #14282a;
+    --accent-faint: #131a1e;
+    --gold: #e8c547;
+    --on-gold: #111;
+    --amber: #e8b64c;
+    --amber-line: #c9a227;
+    --danger: #ff5c8a;
+    --on-danger: #2a0612;
+    --danger-soft: #ffb3c8;
+    --danger-bg: #42172a;
+    --spent: #ff3b4e;
+    --missing-bg: #2a1a10;
+    --info-bg: #1f2b38;
+    --key: #232a37;
+    --key-accent: #1b3a36;
+    --bar-right: #2fbfa8;
+}
+:root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f1f4f9;
+    --bg-glow: #ffffff;
+    --side: #ffffff;
+    --panel: #ffffff;
+    --panel-2: #e9edf5;
+    --control: #f4f6fb;
+    --line: #d5dce8;
+    --line-soft: #e3e8f0;
+    --control-line: #bcc6d6;
+    --faint: #b7c1d1;
+    --spare: #c0c9d8;
+    --text: #151a23;
+    --text-2: #333d4b;
+    --soft: #475264;
+    --dim: #566173;
+    --accent: #08705f;
+    --on-accent: #ffffff;
+    --accent-bg: #cdeee7;
+    --accent-tint: #e0f3ef;
+    --accent-faint: #edf8f6;
+    --gold: #855900;
+    --on-gold: #ffffff;
+    --amber: #855900;
+    --amber-line: #c08a10;
+    --danger: #bf1f50;
+    --on-danger: #ffffff;
+    --danger-soft: #9c1941;
+    --danger-bg: #fbd9e4;
+    --spent: #e02438;
+    --missing-bg: #fff1d6;
+    --info-bg: #d9e6f5;
+    --key: #ffffff;
+    --key-accent: #cdeee7;
+    --bar-right: #7fdccb;
+}
+
 html, body {
     margin: 0;
     padding: 0;
     height: 100%;
-    color: rgba(255, 255, 255, 0.87);
-    background-color: #0b0d11;
+    color: var(--text);
+    background-color: var(--bg);
     overscroll-behavior: none;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -48,7 +124,7 @@ html, body {
     text-align: center;
     font-size: 14px;
     line-height: 1.5;
-    color: #6b7686;
+    color: var(--dim);
 }
 
 /* The `hidden` attribute only sets `display: none` from the UA stylesheet, so
@@ -58,11 +134,47 @@ html, body {
 }
 
 .boot-notice strong {
-    color: #e8edf5;
+    color: var(--text);
     font-size: 17px;
     font-weight: 600;
 }
 
 .boot-notice a {
-    color: #2fbfa8;
+    color: var(--accent);
+}
+
+/* The sun or moon that switches the theme. Where it goes depends on what each
+   site has in its corners. */
+button.theme-button {
+    position: fixed;
+    right: 10px;
+    bottom: 10px;
+    z-index: 6;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--control-line);
+    border-radius: 50%;
+    background: var(--panel);
+    color: var(--soft);
+    cursor: pointer;
+}
+button.theme-button svg {
+    width: 18px;
+    height: 18px;
+}
+:root[data-site="admin"] .theme-button,
+:root[data-site="join"] .theme-button {
+    top: 9px;
+    bottom: auto;
+}
+/* The room is looking at this one: there, but quiet. */
+:root[data-site="screen"] .theme-button {
+    opacity: 0.4;
+}
+:root[data-site="screen"] .theme-button:is(:hover, :focus-visible) {
+    opacity: 1;
 }

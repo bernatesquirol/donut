@@ -6,7 +6,7 @@ import {
   Text,
   TextStyle,
 } from "pixi.js";
-import { fonts, theme } from "../theme";
+import { fonts, theme, type Palette } from "../theme";
 import type { Ruling } from "./match";
 import type { LetterView, SeatView } from "./view";
 
@@ -159,9 +159,8 @@ export class Rosco extends Container {
     });
 
     const d = this.diameter;
-    setSize(this.nameText, Math.max(10, d * 0.052));
     setSize(this.clockText, Math.max(18, d * 0.17));
-    setSize(this.scoreText, Math.max(10, d * 0.05));
+    this.fitTexts();
 
     this.nameText.position.set(0, -d * 0.145);
     this.clockText.position.set(0, -d * 0.01);
@@ -169,6 +168,14 @@ export class Rosco extends Container {
 
     // The clock string is unchanged but its font size is not.
     this.shownClock = "";
+  }
+
+  /** The name and the score, made smaller if they would reach the letters. */
+  private fitTexts(): void {
+    const d = this.diameter;
+    const room = (this.ringRadius - this.discRadius) * 2 * 0.76;
+    shrink(this.nameText, Math.max(10, d * 0.052), room);
+    shrink(this.scoreText, Math.max(10, d * 0.05), room);
   }
 
   /** Everything that only changes when the match does. */
@@ -182,6 +189,7 @@ export class Rosco extends Container {
     const total = seat.letters.filter((l) => l.inPlay).length;
     const left = total - seat.correct - seat.wrong;
     this.scoreText.text = `${seat.correct} right · ${seat.wrong} wrong · ${left} left`;
+    this.fitTexts();
 
     this.letters.forEach((disc, i) => {
       disc.setRuling(seat.letters[i].ruling, i === seat.index, this.isActive);
@@ -335,10 +343,10 @@ class LetterDisc extends Container {
     const dim = this.hot ? 1 : 0.55;
 
     const g = this.bg.clear();
-    g.circle(0, 0, radius).fill({ color: paint.fill, alpha: dim });
+    g.circle(0, 0, radius).fill({ color: theme[paint.fill], alpha: dim });
     g.circle(0, 0, radius).stroke({
       width: this.onTable ? Math.max(2, s * 0.16) : Math.max(1, s * 0.09),
-      color: this.onTable ? theme.spot : paint.border,
+      color: this.onTable ? theme.spot : theme[paint.border],
       alpha: this.onTable ? 0.35 + 0.65 * dim : dim,
     });
 
@@ -359,36 +367,29 @@ class LetterDisc extends Container {
       });
     }
 
-    this.caption.style.fill = paint.text;
+    this.caption.style.fill = theme[paint.text];
     this.caption.alpha = this.onTable ? 1 : dim;
     this.caption.scale.set(scale);
   }
 }
 
+/** Which colours of the theme a letter is drawn with. */
 interface Paint {
-  fill: number;
-  border: number;
-  text: number;
+  fill: keyof Palette;
+  border: keyof Palette;
+  text: keyof Palette;
 }
 
 /** One colour per ruling. Passed is amber because it is not a mistake yet. */
 const PAINT: Record<Ruling, Paint> = {
-  open: {
-    fill: theme.trackBg,
-    border: theme.trackBorder,
-    text: theme.textBright,
-  },
-  correct: { fill: 0x11463d, border: theme.accent, text: theme.accent },
-  wrong: { fill: 0x4a1526, border: theme.danger, text: theme.danger },
-  passed: { fill: 0x40320f, border: theme.warn, text: theme.warn },
+  open: { fill: "trackBg", border: "trackBorder", text: "textBright" },
+  correct: { fill: "correctBg", border: "accent", text: "accent" },
+  wrong: { fill: "wrongBg", border: "danger", text: "danger" },
+  passed: { fill: "passedBg", border: "warn", text: "warn" },
 };
 
 /** A letter with no clue written: present, but not in play. */
-const BLANK: Paint = {
-  fill: theme.bg,
-  border: theme.panelBorder,
-  text: 0x39404e,
-};
+const BLANK: Paint = { fill: "bg", border: "panelBorder", text: "faint" };
 
 /** m:ss, or s.t under ten seconds where tenths start to matter. */
 export function clockLabel(ms: number): string {
@@ -415,6 +416,13 @@ function label(size: number, fill: number, weight: "600" | "700"): Text {
   });
   text.anchor.set(0.5);
   return text;
+}
+
+/** This size, or whatever smaller one keeps the text inside `room`. */
+export function shrink(text: Text, size: number, room: number): void {
+  setSize(text, size);
+  if (room > 0 && text.width > room)
+    setSize(text, Math.max(5, (size * room) / text.width));
 }
 
 function setSize(text: Text, size: number): void {
