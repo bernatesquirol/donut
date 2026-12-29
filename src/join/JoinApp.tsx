@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { loadConfig } from "../config";
+import { link } from "../router";
 import { useCountdown } from "../show/countdown";
 import { createDb, paths } from "../show/db";
 import { cleanCode, followStage } from "../show/store";
@@ -82,7 +83,7 @@ export function JoinApp() {
     return (
       <div class="ph ph-center">
         {banner}
-        <div class="ph-logo">EL DONUT</div>
+        <Logos />
         <p>Encara no hi ha cap sessió oberta. Deixa aquesta pàgina oberta.</p>
       </div>
     );
@@ -114,6 +115,16 @@ export function JoinApp() {
   );
 }
 
+/** The station and the show. `small`: over a form, to leave it room. */
+function Logos(props: { small?: boolean }) {
+  return (
+    <div class={`ph-logos ${props.small ? "small" : ""}`}>
+      <img src={link("/assets/radio-mandra.png")} alt="Ràdio Mandra" />
+      <img src={link("/assets/el-donut.png")} alt="El Donut" />
+    </div>
+  );
+}
+
 function CodeForm(props: {
   banner: ComponentChildren;
   title: string;
@@ -130,6 +141,7 @@ function CodeForm(props: {
   return (
     <div class="ph ph-center">
       {props.banner}
+      <Logos small />
       <div class="ph-logo">{props.title || "EL DONUT"}</div>
       <p>
         {props.ended
@@ -229,6 +241,7 @@ function Room(props: {
     return (
       <div class="ph ph-center">
         {banner}
+        <Logos small />
         <div class="ph-logo">{stage.title || "EL DONUT"}</div>
         <p>Com et dius? El teu nom sortirà a la pantalla.</p>
         <input
@@ -262,7 +275,7 @@ function Room(props: {
       </header>
       {!ask && (
         <div class="ph-center grow">
-          <div class="ph-logo small">{stage.title || "EL DONUT"}</div>
+          <Logos />
           <p class="ph-wait">
             {stage.scene === "game" && stage.game
               ? `Ara: ${stage.game.title}. `

@@ -1,8 +1,14 @@
 import { useState } from "preact/hooks";
 import type { Db } from "../show/db";
-import { readPhoto, savePhoto } from "../show/photos";
+import {
+  originalOf,
+  readOriginal,
+  savePhoto,
+  type Original,
+} from "../show/photos";
+import { PhotoDialog } from "./PhotoDialog";
 
-/** A contestant's photo. It is saved, and on the screens, as soon as chosen. */
+/** A contestant's photo: chosen, adjusted in a popup and, once saved, on the screens. */
 export function PhotoField(props: {
   db: Db;
   showId: string;
@@ -12,27 +18,45 @@ export function PhotoField(props: {
 }) {
   const { db, showId, seat, photo } = props;
   const [error, setError] = useState("");
+  const [adjusting, setAdjusting] = useState<Original | null>(null);
 
   async function pick(file: File | undefined): Promise<void> {
     if (!file) return;
     setError("");
-    let small: string;
     try {
-      small = await readPhoto(file);
+      setAdjusting(await readOriginal(file));
     } catch {
       setError("No puc obrir aquesta imatge. Prova-ho amb un JPG o un PNG.");
-      return;
     }
-    await put(small);
   }
 
-  async function put(value: string): Promise<void> {
+  async function adjust(): Promise<void> {
+    setError("");
     try {
-      await savePhoto(db, showId, seat, value);
+      setAdjusting(await originalOf(db, showId, seat, photo));
+    } catch (err) {
+      console.warn("[admin] photo not loaded", err);
+      setError("No s'ha pogut obrir la foto. Torna-ho a provar.");
+    }
+  }
+
+  async function put(
+    value: string,
+    original: Original | null,
+  ): Promise<boolean> {
+    try {
+      await savePhoto(db, showId, seat, value, original);
+      return true;
     } catch (err) {
       console.warn("[admin] photo not saved", err);
-      setError("No s'ha pogut desar la foto. Torna-ho a provar.");
+      return false;
     }
+  }
+
+  async function remove(): Promise<void> {
+    setError("");
+    if (!(await put("", null)))
+      setError("No s'ha pogut treure la foto. Torna-ho a provar.");
   }
 
   return (
@@ -56,11 +80,24 @@ export function PhotoField(props: {
         />
       </label>
       {photo && (
-        <button class="sm danger" onClick={() => void put("")}>
-          Treu-la
-        </button>
+        <>
+          <button class="sm" onClick={() => void adjust()}>
+            Ajusta
+          </button>
+          <button class="sm danger" onClick={() => void remove()}>
+            Treu-la
+          </button>
+        </>
       )}
       {error && <span class="error">{error}</span>}
+      {adjusting && (
+        <PhotoDialog
+          name={props.name}
+          original={adjusting}
+          onSave={put}
+          onClose={() => setAdjusting(null)}
+        />
+      )}
     </div>
   );
 }

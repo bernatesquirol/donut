@@ -11,11 +11,13 @@ import { loadConfig, type AppConfig } from "../config";
 import type { LiveMatch } from "../live/types";
 import { deviceLink, link } from "../router";
 import { WildcardIcon } from "../ui/WildcardIcon";
+import { createBoard } from "../game/board";
 import { donutShape, snippet } from "../game/cut";
 import { leaderboard, moves, publicWinners } from "../show/ask";
 import { useCountdown } from "../show/countdown";
 import { createDb, paths, type Db } from "../show/db";
-import { usePhotos, type Photos } from "../show/photos";
+import { useOffline } from "../show/offline";
+import { usePhotos, WIFI, type Photos } from "../show/photos";
 import { followStage } from "../show/store";
 import {
   NO_MARGINS,
@@ -32,8 +34,13 @@ import {
 import { deName, pointsLabel } from "../show/words";
 import { DonutBoard } from "./DonutBoard";
 import { Fit } from "./Fit";
-import { isPreview, PREVIEW_READY, type PreviewScene } from "./preview";
-import { useStage } from "./transition";
+import {
+  isPreview,
+  PREVIEW_ORIGIN,
+  PREVIEW_READY,
+  type PreviewScene,
+} from "./preview";
+import { isVersus, useStage } from "./transition";
 
 /** The most names a tie of the public puts on the screen. */
 const MAX_TIED = 12;
@@ -46,17 +53,30 @@ const MAX_TIED = 12;
  */
 export function ScreenApp() {
   const config = useMemo(() => loadConfig(), []);
-  const db = useMemo(() => createDb(config), []);
+  const offline = useOffline(config);
+  const db = useMemo(() => createDb(config), [offline]);
   return isPreview() ? (
     <PreviewScreen db={db} config={config} />
   ) : (
-    <LiveScreen db={db} config={config} />
+    <LiveScreen key={String(offline)} db={db} config={config} />
   );
 }
 
 interface Source {
   db: Db;
   config: AppConfig;
+}
+
+/**
+ * What draws the donut is only fetched with the first one: do it now, while
+ * there surely is a network. See offline.ts.
+ */
+let warmed: Promise<void> | null = null;
+function ready(config: AppConfig): Promise<void> {
+  return (warmed ??= createBoard(document.createElement("div"), config).then(
+    (board) => board.destroy(),
+    (err) => console.warn("[screen] could not get the donut ready", err),
+  ));
 }
 
 /** The session that is open. */
@@ -68,6 +88,7 @@ function LiveScreen(props: Source) {
   const [arrivals, setArrivals] = useState<Arrival[]>([]);
   const seen = useRef<Set<string> | null>(null);
   const photos = usePhotos(db, stage?.showId ?? "");
+  useEffect(() => void ready(props.config), []);
 
   useEffect(() => followStage(db, (s) => setStage(s)), []);
 
@@ -149,11 +170,14 @@ function PreviewScreen(props: Source) {
   const [scene, setScene] = useState<PreviewScene | null>(null);
   useEffect(() => {
     const hear = (e: MessageEvent) => {
-      if (e.source === window.parent && e.origin === location.origin)
+      if (
+        e.source === window.parent &&
+        (PREVIEW_ORIGIN === "*" || e.origin === PREVIEW_ORIGIN)
+      )
         setScene(e.data as PreviewScene);
     };
     window.addEventListener("message", hear);
-    window.parent.postMessage(PREVIEW_READY, location.origin);
+    window.parent.postMessage(PREVIEW_READY, PREVIEW_ORIGIN);
     return () => window.removeEventListener("message", hear);
   }, []);
   if (!scene) return null;
@@ -204,13 +228,13 @@ export function ScreenView(
   // The donut is the board: with the light screen too.
   const donut = stage?.scene === "game" && stage.game?.kind === "donut";
 
+  if (stage && isVersus(stage)) return <Versus stage={stage} photos={photos} />;
   if (stage?.light && !stage.ask && !donut) {
     return (
       <LightScreen
-        db={db}
         stage={stage}
-        photos={photos}
         qr={qr}
+        wifi={photos[WIFI]}
         address={address}
       />
     );
@@ -233,9 +257,8 @@ export function ScreenView(
       <div class={`bs ${side ? "with-side" : ""}`}>
         <main class="bs-main">
           {lobby && <Start />}
-          {stage.scene === "game" && stage.game && (
+          {stage.scene === "game" && stage.game && (donut || !stage.light) && (
             <GameView
-              db={db}
               config={config}
               game={stage.game}
               stage={stage}
@@ -270,7 +293,7 @@ export function ScreenView(
           <aside class="bs-side">
             {lobby && (
               <>
-                <div class="bs-qr" dangerouslySetInnerHTML={{ __html: qr }} />
+                <Ways qr={qr} wifi={photos[WIFI]} />
                 <Code code={code} />
                 <div class="bs-url">{address}</div>
               </>
@@ -305,7 +328,6 @@ export function ScreenView(
                   <div class="bs-name">{p.name}</div>
                   <Wildcards player={p} />
                 </div>
-                <div class="bs-ptotal">{p.total}</div>
               </div>
             ))}
           </footer>
@@ -315,70 +337,82 @@ export function ScreenView(
   );
 }
 
-/**
- * The light big screen: the same page for the whole show, with the prova, its
- * clock and the points. Only the donut and a question to the public take its
- * place.
- */
+/** What to scan to come in: the session and, if there is one, the Wi-Fi first. */
+function Ways(props: { qr: string; wifi: string }) {
+  const { qr, wifi } = props;
+  return (
+    <div class={`bs-ways ${wifi ? "two-ways" : ""}`}>
+      {wifi && (
+        <div class="bs-way">
+          <div class="bs-scan">1. Connecteu-vos al wifi</div>
+          <div class="bs-qr">
+            <img src={wifi} alt="" />
+          </div>
+        </div>
+      )}
+      <div class="bs-way">
+        <div class="bs-scan">{wifi ? "2. " : ""}Escanegeu el QR</div>
+        <div class="bs-qr" dangerouslySetInnerHTML={{ __html: qr }} />
+      </div>
+    </div>
+  );
+}
+
+/** The light big screen at the entrance, with the QR, and at the end. */
 function LightScreen(props: {
-  db: Db;
   stage: Stage;
-  photos: Photos;
   qr: string;
+  wifi: string;
   address: string;
 }) {
-  const { db, stage, photos } = props;
-  const { game } = stage;
-  /** Only at the entrance. */
+  const { stage } = props;
   const qr = stage.scene === "lobby" && !!stage.code;
-  /** The logo and the end of the show: nothing else, not even the points. */
-  const alone = !["lobby", "game", "break"].includes(stage.scene);
   return (
     // The entrance's page: black, because the logo is white, and a big QR.
     <Page scene="lobby" stage={stage}>
       <div class={`bs ${qr ? "with-side" : ""}`}>
         <main class="bs-main">
           <Start />
-          <div class="bs-now">
-            <div class="bs-now-title">{nowOn(stage)}</div>
-            <div class="bs-now-time">
-              {game?.turn && !game.reveal && (
-                <TurnView db={db} turn={game.turn} />
-              )}
-            </div>
-          </div>
         </main>
         {qr && (
           <aside class="bs-side">
-            <div class="bs-qr" dangerouslySetInnerHTML={{ __html: props.qr }} />
+            <Ways qr={props.qr} wifi={props.wifi} />
             <Code code={stage.code} />
             <div class="bs-url">{props.address}</div>
           </aside>
-        )}
-        {!alone && (
-          <footer class="bs-players">
-            {seatsOf(stage).map(({ p, i }) => (
-              <div class="bs-player" key={i}>
-                <Photo src={photos[i]} />
-                <div class="bs-pname">
-                  <div class="bs-name">{p.name}</div>
-                  <Wildcards player={p} />
-                </div>
-                <div class="bs-ptotal">{p.total}</div>
-              </div>
-            ))}
-          </footer>
         )}
       </div>
     </Page>
   );
 }
 
-/** What part of the show it is, in words. */
-function nowOn(stage: Stage): string {
-  if (stage.scene === "game") return stage.game?.title ?? "";
-  if (stage.scene === "break") return stage.breakLabel;
-  return "";
+/** The light screen while they play: the logo's page, and who is playing. */
+function Versus(props: { stage: Stage; photos: Photos }) {
+  const { stage, photos } = props;
+  return (
+    // Black, like the entrance: the logo is white.
+    <Page scene="lobby" stage={stage}>
+      <div class="bs bs-versus">
+        <main class="bs-main">
+          <Start />
+        </main>
+        <footer class="bs-rivals">
+          {seatsOf(stage).map(({ p, i }) => (
+            <div class="bs-rival" key={i}>
+              {photos[i] ? (
+                <Photo src={photos[i]} />
+              ) : (
+                <div class="bs-photo bs-initial">
+                  {[...p.name.trim()][0] ?? "?"}
+                </div>
+              )}
+              <div class="bs-pname bs-name">{p.name}</div>
+            </div>
+          ))}
+        </footer>
+      </div>
+    </Page>
+  );
 }
 
 /** The whole projector, and inside it the part the admin says can be seen. */
@@ -410,13 +444,12 @@ function Photo(props: { src: string }) {
 }
 
 function Wildcards(props: { player: StagePlayer }) {
-  const { wildcardsUsed, phoned } = props.player;
+  const { wildcardsUsed } = props.player;
   return (
     <div class="bs-wild">
       {Array.from({ length: WILDCARDS }, (_, n) => (
-        <WildcardIcon key={n} kind="public" spent={n < wildcardsUsed} />
+        <WildcardIcon key={n} spent={n < wildcardsUsed} />
       ))}
-      <WildcardIcon kind="phone" spent={phoned} />
     </div>
   );
 }
@@ -469,17 +502,19 @@ function Logo(props: { stage: Stage | null }) {
   );
 }
 
+/** The show's name, a donut with the letters cut out: white, for black. */
+const NAME_IMAGE = link("/assets/el-donut.png");
+
 function Start() {
   return (
     <div class="bs-start">
       <img src={link("/assets/radio-mandra.png")} alt="Ràdio Mandra" />
-      <div class="bs-start-name">El Donut</div>
+      <img class="bs-start-name" src={NAME_IMAGE} alt="El Donut" />
     </div>
   );
 }
 
 function GameView(props: {
-  db: Db;
   config: AppConfig;
   game: StageGame;
   stage: Stage;
@@ -508,9 +543,6 @@ function GameView(props: {
       <div class="bs-head">
         <span class="bs-title">{game.title}</span>
         <span class="bs-heading">{game.heading}</span>
-        {game.turn && !game.reveal && (
-          <TurnView db={props.db} turn={game.turn} />
-        )}
       </div>
 
       {game.kind === "spelling" && (
@@ -591,21 +623,6 @@ function GameView(props: {
   );
 }
 
-/** The contestant's clock: running, stopped, or out of time. */
-function TurnView(props: { db: Db; turn: NonNullable<StageGame["turn"]> }) {
-  const { endsAt, left } = props.turn;
-  const running = useCountdown(props.db, endsAt);
-  const s = endsAt ? running : Math.ceil(left / 1000);
-  if (s === null) return null;
-  return (
-    <span
-      class={`bs-turn ${s <= 5 ? "last" : ""} ${!endsAt && s ? "paused" : ""}`}
-    >
-      {s || "Temps!"}
-    </span>
-  );
-}
-
 /** What is cut out of the paper once a question is resolved. */
 const CUTS = {
   correct: "M-.56 .04L-.33 -.2L-.13 .08L.4 -.5L.6 -.27L-.1 .52Z",
@@ -668,7 +685,6 @@ function AskView(props: {
   const r = ask.result;
   // Before the reveal, the same counts with nothing marked as right.
   const v = r ?? ask.votes;
-  const turn = props.stage.game?.turn;
   const who = ask.seat >= 0 ? props.stage.players[ask.seat]?.name : "";
   return (
     <div class="bs-ask">
@@ -738,7 +754,6 @@ function AskView(props: {
             {v.total === 1 ? "1 resposta" : `${v.total} respostes`}
           </div>
         )}
-        {!r && v && turn && <TurnView db={props.db} turn={turn} />}
         {r && ask.kind !== "quote" && (
           <div class="bs-ask-result">
             <div class="fit-word bs-word correct">{r.answer}</div>

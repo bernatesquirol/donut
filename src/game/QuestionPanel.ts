@@ -104,6 +104,9 @@ export class QuestionPanel extends Container {
     this.answerText.text = view.answer;
     this.answerText.visible = view.answer.length > 0;
 
+    // Nothing to ask in words: no empty box.
+    this.visible = !!(view.prompt || view.clue || view.notice || view.answer);
+
     // A read-ahead panel recedes rather than disappearing. Reading ahead is
     // what it is for; being mistaken for the question in play is not.
     this.alpha = view.active ? 1 : 0.72;

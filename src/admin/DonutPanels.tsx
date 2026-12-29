@@ -5,9 +5,8 @@ import { bindKeyboard, guideRows } from "../game/controls";
 import type { SeatState } from "../game/match";
 import { renamePlayers } from "../show/parse";
 import type { Photos } from "../show/photos";
-import { WILDCARDS, type Show } from "../show/types";
-import { WildcardIcon } from "../ui/WildcardIcon";
-import { CallButton } from "./Scoreboard";
+import { asksPublic, WILDCARDS, type Show } from "../show/types";
+import { WildcardDashes } from "./Scoreboard";
 import { useKeys, type AskSpec } from "./Controllers";
 import { Panel, type Desk } from "./Panels";
 import { donutConfig, letterOf, type Round } from "./round";
@@ -28,16 +27,13 @@ export function DonutPanels(props: {
   photos: Photos;
   wildcards: [number, number];
   onWildcards: (seat: number, delta: number) => void;
-  phoned: [boolean, boolean];
-  onPhoned: (seat: number) => void;
   onShow: (show: Show) => void;
-  /** What the presenter reads before and after. */
-  intro: ComponentChildren;
-  outro: ComponentChildren;
   /** Between the question and the roscos: the public's answers. */
   children: ComponentChildren;
 }) {
   const { show, round, desk, onStage } = props;
+  const game = show.order.find((g) => g.type === "donut");
+  const asks = !!game && asksPublic(game);
   const [answers, setAnswers] = useState(true);
   const config = useMemo(
     () => donutConfig(show),
@@ -63,6 +59,7 @@ export function DonutPanels(props: {
     const unbind = bindKeyboard({
       match: round.match,
       config,
+      noArrows: true,
       toggleAnswer: () => setAnswers((on) => !on),
       toggleMute: () => round.toggleMute(),
       showGuide: () => {},
@@ -75,7 +72,7 @@ export function DonutPanels(props: {
   }, [round, onStage, config]);
 
   function askRoom(): void {
-    if (!round || props.asking) return;
+    if (!round || !asks || props.asking) return;
     const m = round.match;
     m.stop();
     const { entry } = m;
@@ -84,11 +81,14 @@ export function DonutPanels(props: {
       question: letterOf(m),
       kind: "word",
       seat: m.snapshot.turn,
-      heading: prompt(entry).toUpperCase(),
+      heading: entry.contains
+        ? prompt(entry).toUpperCase()
+        : `LLETRA ${entry.letter}`,
       prompt: entry.clue,
       options: [],
       expected: { text: entry.answer, artist: "", option: -1 },
       wildcard: false,
+      seconds: game?.askSeconds,
     });
   }
   useKeys({ k: () => onStage && askRoom() });
@@ -110,24 +110,37 @@ export function DonutPanels(props: {
   const state = round?.match.snapshot;
   const seat = state?.seats[state.turn];
   const entry = round?.match.entry;
+  const over = !!state?.result || !!seat?.done || !entry;
 
   return (
     <>
       {round && state && seat && (
         <Panel id="donut" desk={desk} class={`donut ${onStage ? "" : "off"}`}>
-          {props.intro}
-          {!onStage && (
-            <div class="row off-stage">
-              <span class="muted grow">
-                El Donut no és a la pantalla gran: les tecles són per al que hi
-                ha.
-              </span>
-              <button class="sm" onClick={props.onPutOnStage}>
-                Posa'l a la pantalla
-              </button>
-            </div>
-          )}
-          {state.result || seat.done || !entry ? (
+          {/* Over everything that changes size, so they never move. */}
+          <div class="donut-rule">
+            <button
+              class="ok"
+              disabled={over}
+              onClick={act((r) => r.match.markCorrect())}
+            >
+              ✓ CORRECTE (C)
+            </button>
+            <button
+              class="ko"
+              disabled={over}
+              onClick={act((r) => r.match.markWrong())}
+            >
+              ✕ INCORRECTE (X)
+            </button>
+            <button
+              class="next"
+              disabled={over}
+              onClick={act((r) => r.match.pass())}
+            >
+              CANVIDEMOT (ESPAI)
+            </button>
+          </div>
+          {!seat || !entry || over ? (
             <div class="donut-over">
               <p>
                 {state.result
@@ -155,18 +168,18 @@ export function DonutPanels(props: {
               <div class="donut-answer">
                 Resposta: <b>{answers ? entry.answer || "—" : "amagada"}</b>
               </div>
-              <div class="donut-rule">
-                <button class="ok" onClick={act((r) => r.match.markCorrect())}>
-                  ✓ CORRECTE (C / ←)
-                </button>
-                <button class="ko" onClick={act((r) => r.match.markWrong())}>
-                  ✕ INCORRECTE (X / →)
-                </button>
-                <button class="next" onClick={act((r) => r.match.pass())}>
-                  CANVIDEMOT (ESPAI)
-                </button>
-              </div>
             </>
+          )}
+          {!onStage && (
+            <div class="row off-stage">
+              <span class="muted grow">
+                El Donut no és a la pantalla gran: les tecles són per al que hi
+                ha.
+              </span>
+              <button class="sm" onClick={props.onPutOnStage}>
+                Posa'l a la pantalla
+              </button>
+            </div>
           )}
           <div class="row donut-more">
             <button onClick={act((r) => r.match.toggleClock())}>
@@ -176,12 +189,13 @@ export function DonutPanels(props: {
               CANVI MANUAL (TAB)
             </button>
             <button onClick={act((r) => r.match.undo())}>DESFÉS (Z)</button>
-            <button class="wild" disabled={props.asking} onClick={askRoom}>
-              👥 PREGUNTA AL PÚBLIC (K)
-            </button>
+            {asks && (
+              <button class="wild" disabled={props.asking} onClick={askRoom}>
+                👥 PREGUNTA AL PÚBLIC (K)
+              </button>
+            )}
             <button onClick={restart}>REINICIA EL DONUT</button>
           </div>
-          {props.outro}
         </Panel>
       )}
 
@@ -197,6 +211,7 @@ export function DonutPanels(props: {
               <Rosco
                 seat={state.seats[s]}
                 active={state.turn === s && !state.result}
+                onPick={(i) => act((r) => r.match.pick(s, i))()}
               />
             </Panel>
           ))}
@@ -238,34 +253,11 @@ export function DonutPanels(props: {
             )}
             <div class="row">
               <span class="muted">Comodins del públic</span>
-              <div class="wild-dashes">
-                {Array.from({ length: WILDCARDS }, (_, i) => {
-                  const spent = i < props.wildcards[s];
-                  return (
-                    <button
-                      key={i}
-                      title={
-                        spent
-                          ? "Comodí gastat — clica per tornar-ne un"
-                          : "Comodí del públic — clica per gastar-ne un"
-                      }
-                      onClick={() => props.onWildcards(s, spent ? -1 : 1)}
-                    >
-                      <WildcardIcon kind="public" spent={spent} />
-                    </button>
-                  );
-                })}
-              </div>
+              <WildcardDashes
+                spent={props.wildcards[s]}
+                onChange={(delta) => props.onWildcards(s, delta)}
+              />
               <b>{WILDCARDS - props.wildcards[s]}</b>
-            </div>
-            <div class="row">
-              <span class="muted">Comodí de la trucada</span>
-              <div class="wild-dashes">
-                <CallButton
-                  spent={props.phoned[s]}
-                  onClick={() => props.onPhoned(s)}
-                />
-              </div>
             </div>
             {round && (
               <button class="wide" onClick={() => goTo(s)}>
@@ -303,8 +295,16 @@ function Clock(props: { round: Round; seat: number }) {
   );
 }
 
-/** Every letter, coloured by how it went; pointing at one says what it asks. */
-function Rosco(props: { seat: SeatState; active: boolean }) {
+/**
+ * Every letter, coloured by how it went. Pointing at one says what it asks,
+ * and a click asks it, or asks it again.
+ */
+function Rosco(props: {
+  seat: SeatState;
+  active: boolean;
+  /** Put that letter on the table. */
+  onPick: (index: number) => void;
+}) {
   const { seat } = props;
   const [tip, setTip] = useState<{ e: Entry; x: number; y: number } | null>(
     null,
@@ -315,6 +315,7 @@ function Rosco(props: { seat: SeatState; active: boolean }) {
         <i
           key={e.id}
           class={`${seat.rulings[i]} ${props.active && seat.index === i ? "here" : ""} ${e.clue.trim() ? "" : "empty"}`}
+          onClick={() => props.onPick(i)}
           onPointerMove={(ev) => setTip({ e, x: ev.clientX, y: ev.clientY })}
         >
           {e.letter}
@@ -370,9 +371,11 @@ function NameInput(props: {
 /** The donut's keys, off the table they are read from. */
 export function donutKeys(show: Show): [string, string][] {
   return [
-    ...guideRows(donutConfig(show))
+    ...guideRows(donutConfig(show), true)
       .filter((k) => k.label !== "H")
       .map((k): [string, string] => [k.label, k.description]),
-    ["K", "atura el temps i pregunta al públic"],
+    ...(show.order.some((g) => g.type === "donut" && asksPublic(g))
+      ? [["K", "atura el temps i pregunta al públic"] as [string, string]]
+      : []),
   ];
 }

@@ -3,7 +3,6 @@ import {
   ASK_SECONDS,
   GAME_LABEL,
   shortId,
-  TURN_SECONDS,
   type GameItem,
   type GameKind,
   type Show,
@@ -68,17 +67,9 @@ const askSeconds: FieldSchema = {
   description: "Compte enrere als mòbils i a la pantalla gran. 0: sense límit.",
   minimum: 0,
   default: ASK_SECONDS,
+  // Every prova's are together, at the top of the preparation.
+  "x-widget": "hidden",
 };
-
-const turnSeconds = (seconds: number, description: string): FieldSchema => ({
-  type: "integer",
-  title: "Segons per respondre el concursant",
-  description: `${description} 0: sense límit.`,
-  minimum: 0,
-  default: seconds,
-});
-
-const STARTED = "Engega el temps des de Directe quan acabis de llegir.";
 
 const also = (under: string, what: string): FieldSchema => ({
   type: "string",
@@ -105,7 +96,6 @@ export const SCHEMAS: Record<GameKind, ProvaSchema> = {
       properties: {
         title: TITLE,
         points: points("Punts per paraula"),
-        turnSeconds: turnSeconds(TURN_SECONDS.spelling, STARTED),
         askSeconds,
       },
       required: [],
@@ -180,7 +170,6 @@ export const SCHEMAS: Record<GameKind, ProvaSchema> = {
       properties: {
         title: TITLE,
         points: points("Punts per encert"),
-        turnSeconds: turnSeconds(TURN_SECONDS.quote, STARTED),
         askSeconds,
       },
       required: [],

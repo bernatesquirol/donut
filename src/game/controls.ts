@@ -26,6 +26,8 @@ export interface ControlHost {
    * binding whose effect a setting decides sees the current value.
    */
   config: AppConfig;
+  /** Leave the arrow keys alone, for a page where they scroll. */
+  noArrows?: boolean;
   /** Show or hide the expected answer under the clue. */
   toggleAnswer(): void;
   /** Silence the cues, or bring them back. */
@@ -182,11 +184,12 @@ export const BINDINGS: Binding[] = [
 /** The key card, with the config-dependent wording resolved. */
 export function guideRows(
   config: AppConfig,
+  noArrows = false,
 ): { label: string; description: string }[] {
   return BINDINGS.map(({ label, description, describe }) => ({
-    label,
+    label: noArrows ? label.replace(/\s*[←→↑↓]/g, "") : label,
     description: describe ? describe(config) : description,
-  }));
+  })).filter((row) => row.label);
 }
 
 /**
@@ -202,6 +205,7 @@ export function bindKeyboard(host: ControlHost): () => void {
     // anything with a text cursor in it.
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (isTyping(e.target)) return;
+    if (host.noArrows && e.key.startsWith("Arrow")) return;
 
     const binding = BINDINGS.find((b) =>
       b.keys.some((k) => k.toLowerCase() === e.key.toLowerCase()),

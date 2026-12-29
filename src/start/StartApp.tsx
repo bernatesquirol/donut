@@ -276,6 +276,7 @@ async function dropCopies(db: Db): Promise<void> {
     if (!id.startsWith(COPY)) continue;
     await db.remove(paths.show(id));
     await db.remove(paths.photos(id));
+    await db.remove(paths.originals(id));
     dropDraft(id);
     await deleteClips(id).catch(() => undefined);
   }

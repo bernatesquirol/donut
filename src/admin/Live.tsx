@@ -21,9 +21,10 @@ import {
   publishStage,
   saveControl,
 } from "../show/store";
-import { newRuling, turnKey, turnOf, turnSecondsOf } from "../show/turn";
+import { newRuling, type NewRuling } from "../show/ruling";
 import {
   ASK_SECONDS,
+  asksPublic,
   isGame,
   newControl,
   progressOf,
@@ -38,20 +39,20 @@ import {
   type Player,
   type SceneKind,
   type Show,
-  type TurnClock,
 } from "../show/types";
 import {
   QuoteControl,
   SongControl,
   SpellingControl,
-  useKeys,
   type AskSpec,
 } from "./Controllers";
 import { useCues } from "./CueSounds";
 import { DonutPanels, donutKeys } from "./DonutPanels";
 import { Panel, useDesk } from "./Panels";
 import {
+  FlatProva,
   isAt,
+  lightStopsOf,
   Line,
   LineKeys,
   Prova,
@@ -59,18 +60,16 @@ import {
   useFollow,
   type Stop,
 } from "./Programme";
-import { useRound } from "./round";
-import { SongButtons, Totals, type Asked } from "./Scoreboard";
-import { ReadOut } from "./TextBlocks";
-
-/** Whether every question is listed, or only the one that is on. */
-const OPEN_KEY = "donut.live.scoreDetail";
+import { letterOf, useRound } from "./round";
+import { RuleButtons, SongButtons, Totals, type Asked } from "./Scoreboard";
 
 /**
  * The show, running, as one document: the programme from the entrance to the last
  * winner, every question in its place, and the controls opened where it is.
- * One key goes all the way down it. The points are at the side, over the
- * programme, and the boxes can be moved.
+ * The points are at the foot, and the boxes can be moved.
+ *
+ * With the light big screen, which shows no question, none of them is "on"
+ * either: all are ruled in place, in any order.
  *
  * Every action goes through `update`, which saves the control (so a reloaded
  * tab carries on) and publishes the stage the big screen and the phones read.
@@ -164,19 +163,8 @@ export function Live(props: {
   const left = useCountdown(db, ask?.phase === "open" ? (ask.endsAt ?? 0) : 0);
   useAlarm(left, () => setPhase("closed"));
 
-  // The contestant's clock. Time up only says so: the admin still rules.
   const { player: cues, view: cueVideos } = useCues(show, !!control);
   const onTable = control?.scene === "game" ? show.order[control.step] : null;
-  const turn =
-    control && isGame(onTable ?? undefined)
-      ? turnOf(onTable as GameItem, control)
-      : null;
-  const turnLeft = useCountdown(db, turn?.endsAt ?? 0);
-  useAlarm(turnLeft, () =>
-    update((c) =>
-      c.turn ? { ...c, turn: { ...c.turn, endsAt: 0, left: 0 } } : c,
-    ),
-  );
 
   /** Sound the warning and the end of a clock, and do what its end does. */
   function useAlarm(seconds: number | null, onEnd: () => void): void {
@@ -193,29 +181,6 @@ export function Live(props: {
         cues.play("warning");
       }
     }, [seconds]);
-  }
-
-  function started(c: Control, g: GameItem): Control {
-    const key = turnKey(g, c);
-    const endsAt = deadline(turnSecondsOf(g));
-    return { ...c, turn: key && endsAt ? { key, endsAt, left: 0 } : null };
-  }
-
-  function paused(c: Control): Control {
-    if (!c.turn?.endsAt) return c;
-    const left = c.turn.endsAt - Date.now() - offset.current;
-    return { ...c, turn: { ...c.turn, endsAt: 0, left: Math.max(1, left) } };
-  }
-
-  /** Start, pause or carry on. */
-  function toggleTurn(g: GameItem): void {
-    update((c) => {
-      const t = turnOf(g, c);
-      if (t?.endsAt) return paused(c);
-      if (!t?.left) return started(c, g);
-      const endsAt = Date.now() + offset.current + t.left;
-      return { ...c, turn: { ...t, endsAt, left: 0 } };
-    });
   }
 
   function setPhase(phase: "open" | "closed"): void {
@@ -294,9 +259,8 @@ export function Live(props: {
   }
 
   const { framed } = props;
-  const [open, setOpen] = useState(
-    () => localStorage.getItem(OPEN_KEY) !== "no",
-  );
+  /** No question is on the big screen, so none is picked out here. */
+  const flat = !!show.settings.lightScreen && !framed;
   const onIndex =
     control && onTable && isGame(onTable) && onTable.type !== "donut"
       ? (progressOf(control, onTable) as { index: number }).index
@@ -304,7 +268,7 @@ export function Live(props: {
   useFollow(
     `${control?.scene} ${control?.step} ${onIndex} ${askId}`,
     // Framed, it would scroll the page around it too.
-    !!control && !framed,
+    !!control && !framed && !flat,
   );
 
   if (!control) return <div class="card muted">Carregant…</div>;
@@ -314,20 +278,11 @@ export function Live(props: {
   const current = show.order[control.step];
   const game = control.scene === "game" && isGame(current) ? current : null;
 
-  // Which of the presenter's texts it is time for.
-  const now = game && progressOf(control, game);
-  const atStart = !!now && (now.type === "donut" || now.index === 0);
-  const atEnd =
-    !!now &&
-    game.type !== "donut" &&
-    now.type !== "donut" &&
-    now.index >= game.items.length;
-
   function go(scene: SceneKind, step = control!.step): void {
-    update((c) => ({ ...cleared(paused(c)), scene, step }));
+    update((c) => ({ ...cleared(c), scene, step }));
   }
 
-  const stops = stopsOf(show);
+  const stops = flat ? lightStopsOf(show) : stopsOf(show);
   const at = stops.findIndex((stop) => isAt(stop, control));
   const visit = (stop: Stop) =>
     go(stop.scene, stop.step < 0 ? undefined : stop.step);
@@ -355,31 +310,37 @@ export function Live(props: {
     g: GameItem,
     fn: (p: P) => P,
   ): void {
-    let ruling: ReturnType<typeof newRuling> = null;
+    let ruled: NewRuling | null = null;
     let settled = "";
     update((c) => {
       const before = progressOf(c, g) as P;
       const after = fn(before);
       if (after === before) return c;
-      // On to another question: the last one's result has been seen.
-      const moved =
-        "index" in before && "index" in after && before.index !== after.index;
-      const next = {
-        ...(moved ? cleared(c) : c),
-        progress: { ...c.progress, [g.id]: after },
-      };
-      ruling = newRuling(g, before, after);
-      const shown =
-        "revealed" in before &&
-        "revealed" in after &&
-        after.revealed &&
-        !before.revealed;
-      const over = "revealed" in after && after.revealed && (ruling || shown);
-      if (over && g.type !== "donut" && "index" in after)
+      ruled = newRuling(g, before, after);
+      const next = { ...c, progress: { ...c.progress, [g.id]: after } };
+      if (g.type === "donut" || !("index" in before) || !("index" in after))
+        return next;
+      if (flat) {
+        if (!ruled) return next;
+        const id = g.items[ruled.index]?.id ?? "";
+        if (ruled.ruling) settled = id;
+        // On to another question: the last one's result has been seen.
+        return c.ask?.question === id ? next : cleared(next);
+      }
+      // Whatever is on, ruling what the public was asked gives its result.
+      const about = ruled?.ruling ? g.items[ruled.index]?.id : undefined;
+      if (about && c.ask?.question === about) settled = about;
+      const here = ruled?.index === after.index ? ruled.ruling : null;
+      const shown = after.revealed && !before.revealed;
+      if (after.revealed && (here || shown))
         settled = g.items[after.index]?.id ?? "";
-      return ruling || shown ? { ...next, turn: null } : next;
+      return before.index !== after.index ? cleared(next) : next;
     });
-    if (ruling) cues.play(ruling);
+    const { ruling, index } = (ruled as NewRuling | null) ?? {};
+    // The rest are corrections, away from the question that is on.
+    const now = progressOf(ref.current!, g);
+    if (ruling && (flat || ("index" in now && now.index === index)))
+      cues.play(ruling);
     if (settled) settle(settled);
   }
 
@@ -433,15 +394,17 @@ export function Live(props: {
     if (Object.keys(answers).length > (shown.votes?.total ?? 0)) showVotes();
   }, [answers]);
 
-  function openAsk(spec: AskSpec): void {
-    const seconds = game?.askSeconds ?? ASK_SECONDS;
+  /** `step`: the prova it is from, which has to be what is on. */
+  function openAsk(spec: AskSpec, step?: number): void {
+    const seconds = spec.seconds ?? ASK_SECONDS;
     update((c) => {
       const seq = c.askSeq + 1;
       const wildcards: Control["wildcards"] = [...c.wildcards];
       if (spec.wildcard && spec.seat >= 0)
         wildcards[spec.seat] = Math.min(WILDCARDS, wildcards[spec.seat] + 1);
       return {
-        ...paused(c),
+        ...c,
+        ...(step === undefined ? {} : { scene: "game" as const, step }),
         askSeq: seq,
         wildcards,
         ask: {
@@ -470,15 +433,6 @@ export function Live(props: {
       const w: Control["wildcards"] = [...c.wildcards];
       w[seat] = Math.max(0, Math.min(WILDCARDS, w[seat] + delta));
       return { ...c, wildcards: w };
-    });
-  }
-
-  /** The call happens outside of here: this only marks it. */
-  function togglePhoned(seat: number): void {
-    update((c) => {
-      const phoned: [boolean, boolean] = [...(c.phoned ?? [false, false])];
-      phoned[seat] = !phoned[seat];
-      return { ...c, phoned };
     });
   }
 
@@ -546,8 +500,57 @@ export function Live(props: {
   const other = game?.type === "donut" ? null : game;
   const count = Object.keys(players).length;
 
+  // Ruling the contestant from the public's panel, wherever the question is.
+  const askedAbout = control.ask?.question;
+  const askedIn = show.order.find(
+    (g): g is Asked =>
+      isGame(g) &&
+      g.type !== "donut" &&
+      g.items.some((item) => item.id === askedAbout),
+  );
+  const askedIndex =
+    askedIn?.items.findIndex((item) => item.id === askedAbout) ?? -1;
+  const ruleDonut = (right: boolean) => () => {
+    if (!round) return;
+    round.unlock();
+    if (right) round.match.markCorrect();
+    else round.match.markWrong();
+  };
+  const askRule =
+    askedIn?.type === "song" ? (
+      <SongButtons
+        show={show}
+        control={control}
+        setProgress={setProgress}
+        game={askedIn}
+        index={askedIndex}
+      />
+    ) : askedIn ? (
+      <RuleButtons
+        control={control}
+        setProgress={setProgress}
+        game={askedIn}
+        index={askedIndex}
+      />
+    ) : round && letterOf(round.match) === askedAbout ? (
+      <span class="doc-rule">
+        <button class="sm" title="Correcte" onClick={ruleDonut(true)}>
+          ✓
+        </button>
+        <button class="sm" title="Incorrecte" onClick={ruleDonut(false)}>
+          ✕
+        </button>
+      </span>
+    ) : null;
+
+  // Over the page, always in sight: it is what has to be attended to. In the
+  // start page's frame there is no room for that, and it goes in its place.
   const askPanel = control.ask && (
-    <Panel id="ask" desk={desk} class="ask-panel">
+    <Panel
+      id={framed ? "ask" : "askbar"}
+      desk={desk}
+      class={`ask-panel ${framed ? "" : "floating"}`}
+    >
       <AskPanel
         control={control}
         answers={answers}
@@ -560,6 +563,7 @@ export function Live(props: {
         onOverride={override}
         onReveal={() => void reveal()}
         onClear={() => update((c) => ({ ...c, ask: null }))}
+        rule={askRule}
       />
     </Panel>
   );
@@ -594,15 +598,6 @@ export function Live(props: {
 
   const controls = (g: Asked) => (
     <>
-      {turnSecondsOf(g) > 0 && !atEnd && (
-        <TurnBar
-          seconds={turnSecondsOf(g)}
-          turn={turn}
-          left={turnLeft}
-          onToggle={() => toggleTurn(g)}
-          onRestart={() => update((c) => started(c, g))}
-        />
-      )}
       {g.type === "spelling" && (
         <SpellingControl
           {...common}
@@ -638,7 +633,7 @@ export function Live(props: {
           setProgress={(fn) => setProgress(g, fn)}
         />
       )}
-      {askPanel}
+      {framed && askPanel}
     </>
   );
 
@@ -655,23 +650,15 @@ export function Live(props: {
         photos={photos}
         wildcards={control.wildcards}
         onWildcards={changeWildcards}
-        phoned={control.phoned ?? [false, false]}
-        onPhoned={togglePhoned}
         onShow={props.onShow}
-        intro={
-          donut && (
-            <ReadOut game={donut} place="intro" open={!framed || !!onStage} />
-          )
-        }
-        outro={donut && <ReadOut game={donut} place="outro" open={!framed} />}
       >
-        {!other && askPanel}
+        {framed && !other && askPanel}
       </DonutPanels>
-      {onStage && !framed && (
+      {onStage && !framed && !flat && (
         <div class="row doc-next">
-          <button onClick={() => move(-1)}>← {stops[at - 1]?.label}</button>
+          <button onClick={() => move(-1)}>{stops[at - 1]?.label}</button>
           <button class="primary" onClick={() => move(1)}>
-            {stops[at + 1]?.label} →
+            {stops[at + 1]?.label}
           </button>
         </div>
       )}
@@ -694,7 +681,37 @@ export function Live(props: {
     sheet = [];
   };
   let number = 0;
-  for (const stop of stops) {
+  show.order.forEach((item, step) => {
+    if (!flat) return;
+    if (item === donut) {
+      endSheet();
+      parts.push(donutPanels);
+    } else if (!isGame(item)) {
+      sheet.push(
+        <div class="doc-line brk" key={item.id}>
+          <h3>Publicitat · {item.label}</h3>
+        </div>,
+      );
+    } else if (item.type !== "donut") {
+      sheet.push(
+        <FlatProva
+          key={item.id}
+          show={show}
+          control={control}
+          game={item}
+          number={++number}
+          setProgress={setProgress}
+          onAdjust={adjust}
+          onAsk={
+            live && asksPublic(item) ? (spec) => openAsk(spec, step) : undefined
+          }
+          asking={!!control.ask}
+          wildcardsLeft={wildcardsLeft}
+        />,
+      );
+    }
+  });
+  for (const stop of flat ? [] : stops) {
     const item =
       stop.scene === "game" || stop.scene === "break"
         ? show.order[stop.step]
@@ -715,12 +732,6 @@ export function Live(props: {
           number={number}
           here={here}
           live={props.isOpen}
-          open={open || here}
-          texts={
-            framed
-              ? { intro: atStart, outro: atEnd }
-              : { intro: open || here, outro: open || here }
-          }
           onGo={() => visit(stop)}
           onPick={(index) => pick(item, stop.step, index)}
           setProgress={setProgress}
@@ -747,12 +758,13 @@ export function Live(props: {
   // With no donut, the contestants' boxes are still wanted.
   if (!donut && !framed) parts.push(donutPanels);
 
-  const sideMoved = ["points", "scenes", "keys", "public"].some(
-    (id) => desk.places[id],
-  );
+  const sideMoved = ["scenes", "keys", "public"].some((id) => desk.places[id]);
 
   return (
-    <div class={`live ${desk.moving || sideMoved ? "desk-moving" : ""}`}>
+    <div
+      class={`live ${desk.moving || sideMoved ? "desk-moving" : ""} ${control.ask && !framed ? "asking" : ""}`}
+    >
+      {!framed && askPanel}
       <main class="live-main">
         {!framed && (
           <>
@@ -783,33 +795,30 @@ export function Live(props: {
             </div>
           </>
         )}
-        {!game && !framed && <LineKeys onMove={move} onReveal={winnerToggle} />}
+        {!game && !framed && !flat && (
+          <LineKeys onMove={move} onReveal={winnerToggle} />
+        )}
         {framed && !game && winnerToggle && (
           <Panel id="winner" desk={desk}>
             {winnerButton}
           </Panel>
         )}
         {parts}
-      </main>
-
-      <aside class="live-side">
         {!framed && (
           <Panel id="points" desk={desk} class="points">
             <Totals
               show={show}
               control={control}
-              open={open}
-              onPhoned={togglePhoned}
-              onToggle={() => {
-                localStorage.setItem(OPEN_KEY, open ? "no" : "yes");
-                setOpen(!open);
-              }}
+              onWildcards={changeWildcards}
             />
           </Panel>
         )}
+      </main>
+
+      <aside class="live-side">
         {!framed && (
-          <Panel id="scenes" desk={desk}>
-            <h2>Programa</h2>
+          <Panel id="scenes" desk={desk} class="screens">
+            <h2>{flat ? "A la pantalla gran" : "Programa"}</h2>
             <div class="scenes">
               {stops.map((stop, i) => (
                 <button
@@ -823,13 +832,15 @@ export function Live(props: {
             </div>
           </Panel>
         )}
-        {(other || onStage || !framed) && (
+        {(onStage || (!flat && (other || !framed))) && (
           <Panel id="keys" desk={desk}>
             <h2>Tecles</h2>
             <dl class="keys">
-              {(other
+              {(other && !flat
                 ? KEYS[other.type].filter(
-                    ([k]) => k !== "V" || !show.settings.lightScreen,
+                    ([k]) =>
+                      (k !== "V" || !show.settings.lightScreen) &&
+                      (k !== "K" || asksPublic(other)),
                   )
                 : onStage
                   ? donutKeys(show)
@@ -864,42 +875,31 @@ export function Live(props: {
   );
 }
 
-const STEPS: [string, string][] = [
-  ["↓", "següent"],
-  ["↑", "anterior"],
-];
-const CLOCK: [string, string] = ["P", "engega o atura el temps"];
 const WILD: [string, string] = ["K", "comodí del públic de qui respon"];
 
 const LINE_KEYS: [string, string][] = [
-  ["↓", "el que ve ara"],
-  ["↑", "l'anterior"],
+  ["ESPAI", "el que ve ara"],
   ["V", "revela o amaga el guanyador"],
 ];
 
 const KEYS: Record<Exclude<GameKind, "donut">, [string, string][]> = {
   spelling: [
-    ["C  ←", "correcte"],
-    ["X  →", "incorrecte"],
+    ["C", "correcte"],
+    ["X", "incorrecte"],
     ["ESPAI", "paraula següent"],
-    CLOCK,
     ["V", "mostra o amaga la paraula"],
     WILD,
-    ...STEPS,
   ],
   song: [
     ["ESPAI", "cançó següent"],
     ["V", "revela o amaga la cançó"],
-    ...STEPS,
   ],
   quote: [
     ["A  B", "què ha triat"],
-    ["C  ←", "correcte"],
-    ["X  →", "incorrecte"],
+    ["C", "correcte"],
+    ["X", "incorrecte"],
     ["ESPAI", "frase següent"],
-    CLOCK,
     WILD,
-    ...STEPS,
   ],
 };
 
@@ -911,47 +911,6 @@ function publicWinnerNote(who: { name: string; points: number }[]): string {
   return who.length === 1
     ? `Guanya ${names}, amb ${points}.`
     : `Empat a ${points}: ${names}.`;
-}
-
-/** The contestant's clock, and the one key that runs it. */
-function TurnBar(props: {
-  /** What it starts from. */
-  seconds: number;
-  turn: TurnClock | null;
-  left: number | null;
-  onToggle: () => void;
-  onRestart: () => void;
-}) {
-  const { turn } = props;
-  const running = !!turn?.endsAt;
-  const over = !!turn && !running && !turn.left;
-  const left = !turn
-    ? props.seconds
-    : running
-      ? (props.left ?? props.seconds)
-      : Math.ceil(turn.left / 1000);
-  useKeys({ p: props.onToggle, t: props.onToggle });
-
-  return (
-    <div class="row turn-bar">
-      <span class={`turn-left ${turn && left <= WARN_AT ? "last" : ""}`}>
-        {over ? "Temps!" : `${left} s`}
-      </span>
-      <button class={running ? "" : "primary"} onClick={props.onToggle}>
-        {running
-          ? "⏸ Atura el temps"
-          : over
-            ? "↺ Torna a començar"
-            : turn
-              ? "▶ Continua"
-              : "▶ Engega el temps"}{" "}
-        <kbd>P</kbd>
-      </button>
-      {turn && !over && (
-        <button onClick={props.onRestart}>↺ Torna a començar</button>
-      )}
-    </div>
-  );
 }
 
 /** Shows what a click does, not what the answer is: the green text says that. */
@@ -988,6 +947,8 @@ function AskPanel(props: {
   onOverride: (key: string, value: boolean) => void;
   onReveal: () => void;
   onClear: () => void;
+  /** The buttons that rule the contestant's answer to this same question. */
+  rule: ComponentChildren;
 }) {
   const ask = props.control.ask!;
   const groups = groupAnswers(ask, props.answers);
@@ -1020,6 +981,17 @@ function AskPanel(props: {
               : "RESULTAT A LA PANTALLA"}{" "}
         · {total} respostes · {right} bones
       </div>
+      {ask.phase !== "open" && props.rule && (
+        <div class="row ask-rule">
+          <b>Què ha respost {props.contestant || "el concursant"}?</b>
+          {props.rule}
+          {!locked && (
+            <span class="muted">
+              En marcar-ho surt la resposta bona i el públic rep els punts.
+            </span>
+          )}
+        </div>
+      )}
       <div class="row">
         {(ask.phase === "closed" || ask.phase === "votes") && (
           <button onClick={props.onReopen}>Reobre</button>
@@ -1040,13 +1012,6 @@ function AskPanel(props: {
           {locked ? "Treu de la pantalla" : "Cancel·la"}
         </button>
       </div>
-      {ask.phase === "votes" && (
-        <p class="muted">
-          Ara respon {props.contestant || "el concursant"}. Quan marquis si l'ha
-          encertada, sortirà la resposta bona a la pantalla i el públic rebrà
-          els punts.
-        </p>
-      )}
       {props.scoreFailed && (
         <div class="row warn-text">
           No s'han pogut desar els punts.

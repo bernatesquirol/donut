@@ -1,8 +1,9 @@
-import { gamePoints, maxPoints, totals } from "../show/stage";
+import { gamePoints, maxPoints } from "../show/stage";
 import {
   GAME_LABEL,
   isGame,
   progressOf,
+  WILDCARDS,
   type Control,
   type GameItem,
   type GameProgress,
@@ -15,19 +16,30 @@ import {
 } from "../show/types";
 import { WildcardIcon } from "../ui/WildcardIcon";
 
-/** Marks a contestant's phone call as made, or takes it back. */
-export function CallButton(props: { spent: boolean; onClick: () => void }) {
+/** A contestant's public wildcards: a click spends one, or gives one back. */
+export function WildcardDashes(props: {
+  spent: number;
+  onChange: (delta: number) => void;
+}) {
   return (
-    <button
-      title={
-        props.spent
-          ? "Trucada gastada — clica per tornar-la"
-          : "Comodí de la trucada — clica quan la faci"
-      }
-      onClick={props.onClick}
-    >
-      <WildcardIcon kind="phone" spent={props.spent} />
-    </button>
+    <div class="wild-dashes">
+      {Array.from({ length: WILDCARDS }, (_, i) => {
+        const spent = i < props.spent;
+        return (
+          <button
+            key={i}
+            title={
+              spent
+                ? "Comodí gastat — clica per tornar-ne un"
+                : "Comodí del públic — clica per gastar-ne un"
+            }
+            onClick={() => props.onChange(spent ? -1 : 1)}
+          >
+            <WildcardIcon spent={spent} />
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -36,26 +48,20 @@ type Set = <P extends GameProgress>(g: GameItem, fn: (p: P) => P) => void;
 /** The proves with questions; the donut has its own panels. */
 export type Asked = Exclude<GameItem, { type: "donut" }>;
 
-/** The points so far, in a small box at the side. */
+/** The points so far, the donut's included, and the wildcards. */
 export function Totals(props: {
   show: Show;
   control: Control;
-  /** Whether every question of every prova is listed below. */
-  open: boolean;
-  onToggle: () => void;
-  onPhoned: (seat: number) => void;
+  onWildcards: (seat: number, delta: number) => void;
 }) {
-  const { show, control, open } = props;
-  const games = show.order
-    .filter(isGame)
-    .filter((g): g is Asked => g.type !== "donut");
-  const all = totals(show, control);
+  const { show, control } = props;
+  const games = show.order.filter(isGame);
   const sum = (of: (g: GameItem) => [number, number], seat: number) =>
     games.reduce((n, g) => n + of(g)[seat], 0);
-  const hasDonut = show.order.some((i) => i.type === "donut");
 
   return (
     <>
+      <h2>Recompte</h2>
       <table class="totals">
         <thead>
           <tr>
@@ -68,15 +74,6 @@ export function Totals(props: {
           </tr>
         </thead>
         <tbody>
-          <tr class="totals-sum">
-            <th>Punts</th>
-            {[0, 1].map((s) => (
-              <td key={s}>
-                <b>{sum((g) => gamePoints(g, control), s)}</b>
-                <small>/{sum(maxPoints, s)}</small>
-              </td>
-            ))}
-          </tr>
           {games.map((g) => (
             <tr key={g.id}>
               <th>{g.title || GAME_LABEL[g.type]}</th>
@@ -87,34 +84,28 @@ export function Totals(props: {
               ))}
             </tr>
           ))}
-          {hasDonut && (
-            <tr>
-              <th>Amb el Donut</th>
-              {[0, 1].map((s) => (
-                <td key={s}>
-                  <b>{all[s]}</b>
-                </td>
-              ))}
-            </tr>
-          )}
-          <tr>
-            <th>Trucada</th>
+          <tr class="totals-sum">
+            <th>Total</th>
             {[0, 1].map((s) => (
               <td key={s}>
-                <div class="wild-dashes">
-                  <CallButton
-                    spent={!!control.phoned?.[s]}
-                    onClick={() => props.onPhoned(s)}
-                  />
-                </div>
+                <b>{sum((g) => gamePoints(g, control), s)}</b>
+                <small>/{sum(maxPoints, s)}</small>
+              </td>
+            ))}
+          </tr>
+          <tr>
+            <th>Comodins del públic</th>
+            {[0, 1].map((s) => (
+              <td key={s}>
+                <WildcardDashes
+                  spent={control.wildcards[s]}
+                  onChange={(delta) => props.onWildcards(s, delta)}
+                />
               </td>
             ))}
           </tr>
         </tbody>
       </table>
-      <button class="sm" onClick={props.onToggle}>
-        {open ? "AMAGA EL DETALL" : "MOSTRA EL DETALL"}
-      </button>
     </>
   );
 }

@@ -70,21 +70,3 @@ export function TextBlocks(props: {
     </div>
   );
 }
-
-/** The same, to be read out during the show. Open when it is its moment. */
-export function ReadOut(props: {
-  game: GameItem;
-  place: Place;
-  open: boolean;
-}) {
-  const blocks = blocksOf(props.game, props.place).filter((t) => t.text.trim());
-  if (blocks.length === 0) return null;
-  return (
-    <details class="read-out" open={props.open}>
-      <summary>{LABEL[props.place]}</summary>
-      {blocks.map((t) => (
-        <p key={t.id}>{t.text}</p>
-      ))}
-    </details>
-  );
-}

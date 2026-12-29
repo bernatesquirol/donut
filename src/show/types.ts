@@ -38,8 +38,8 @@ export interface ShowSettings {
    */
   swapSides?: boolean;
   /**
-   * The big screen stays on the logo, the prova, the time and the contestants,
-   * and only the donut and a question to the public change it.
+   * The big screen stays on the two contestants from the first prova on, and
+   * only the donut and a question to the public change it.
    */
   lightScreen?: boolean;
   /** Points a member of the public gets for each correct answer. */
@@ -104,15 +104,16 @@ interface GameBase {
    * limit. Missing in sessions saved before it existed: ASK_SECONDS.
    */
   askSeconds?: number;
-  /**
-   * Seconds a contestant has to answer; 0 is no limit. Not for the donut,
-   * which has its own clocks. Missing in older sessions: TURN_SECONDS.
-   */
-  turnSeconds?: number;
+  /** Its questions can be put to the public. Missing: see `asksPublic`. */
+  asks?: boolean;
 }
 
 export const ASK_SECONDS = 30;
-export const TURN_SECONDS = { spelling: 30, quote: 20 };
+
+/** Every prova can ask the public until it is told not to; the donut, the opposite. */
+export function asksPublic(game: GameItem): boolean {
+  return game.asks ?? game.type !== "donut";
+}
 
 export interface TextBlock {
   id: string;
@@ -237,8 +238,6 @@ export interface Control {
   adjust: Record<string, [number, number]>;
   /** Wildcards spent, per seat. */
   wildcards: [number, number];
-  /** Who has made their phone call. Only shown: nothing here depends on it. */
-  phoned?: [boolean, boolean];
   /** The question currently put to the public, if any. */
   ask: PublicAsk | null;
   /** Bumped every time a new public question opens. */
@@ -247,18 +246,6 @@ export interface Control {
   winnerRevealed: boolean;
   /** The same for the public's. Absent in a control saved before it existed. */
   publicWinnerRevealed?: boolean;
-  /** The contestant's clock, once started. See turn.ts. */
-  turn?: TurnClock | null;
-}
-
-/** Running while `endsAt` is set; otherwise paused with `left`, or over. */
-export interface TurnClock {
-  /** The question it is for. */
-  key: string;
-  /** Server time, 0 while it is not running. */
-  endsAt: number;
-  /** Milliseconds left while paused, 0 once the time is up. */
-  left: number;
 }
 
 export type SceneKind =
@@ -326,7 +313,7 @@ export interface PublicAsk {
   seat: number;
   /** The definition, the clue, or the quote. */
   prompt: string;
-  /** Donut: "STARTS WITH C". Spelling: "PARAULA 3". */
+  /** Donut: "LLETRA C". Spelling: "PARAULA 3". */
   heading: string;
   /** Quote: the two names. */
   options: string[];
@@ -406,7 +393,6 @@ export interface StagePlayer {
   name: string;
   total: number;
   wildcardsUsed: number;
-  phoned: boolean;
 }
 
 export interface StageGame {
@@ -424,8 +410,6 @@ export interface StageGame {
   reveal: StageReveal | null;
   /** The donut room to follow, for the donut. */
   room: string;
-  /** The contestant's clock, null while there is none. */
-  turn: Pick<TurnClock, "endsAt" | "left"> | null;
 }
 
 export interface StageReveal {

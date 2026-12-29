@@ -1,9 +1,23 @@
 import { useCallback, useRef, useState } from "preact/hooks";
 import type { Stage } from "../show/types";
 
+/**
+ * The light screen between the entrance and the donut: the two contestants,
+ * the same page for every prova and ad break.
+ */
+export function isVersus(stage: Stage): boolean {
+  return (
+    !!stage.light &&
+    !stage.ask &&
+    (stage.scene === "break" ||
+      (stage.scene === "game" && stage.game?.kind !== "donut"))
+  );
+}
+
 /** What makes it another screen, and not the same one with something new. */
 function screenOf(stage: Stage | null): string {
   if (!stage) return "";
+  if (isVersus(stage)) return `${stage.showId}|versus`;
   return [
     stage.showId,
     stage.scene,

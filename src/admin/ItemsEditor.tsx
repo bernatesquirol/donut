@@ -180,7 +180,9 @@ export function SettingsEditor<T extends object>(props: {
   onChange: (value: T) => void;
 }) {
   const { schema, value } = props;
-  const fields = Object.entries(schema.properties);
+  const fields = Object.entries(schema.properties).filter(
+    ([, f]) => f["x-widget"] !== "hidden",
+  );
   return (
     <div class="row">
       {fields.map(([name, f]) => (

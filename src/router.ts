@@ -1,3 +1,5 @@
+import { fileLink, IN_FILE } from "./file/file";
+
 /**
  * Minimal path router.
  *
@@ -18,7 +20,7 @@ const BASE = import.meta.env.BASE_URL.replace(/\/+$/, "");
 
 /** Turn a base-relative path into an href. */
 export function link(path: string): string {
-  return BASE + path;
+  return IN_FILE ? fileLink(path) : BASE + path;
 }
 
 /**
@@ -26,6 +28,8 @@ export function link(path: string): string {
  * shown to be pasted elsewhere needs one.
  */
 export function absoluteLink(path: string): string {
+  // Already whole there, and a file has no origin.
+  if (IN_FILE) return link(path);
   return new URL(link(path), window.location.origin).href;
 }
 

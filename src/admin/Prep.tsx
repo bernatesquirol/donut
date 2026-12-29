@@ -2,6 +2,8 @@ import { useState } from "preact/hooks";
 import { htmlToMarked, parseScript, renamePlayers } from "../show/parse";
 import { newGame, SCHEMAS } from "../show/schema";
 import {
+  ASK_SECONDS,
+  asksPublic,
   DONUT_SECONDS,
   GAME_LABEL,
   shortId,
@@ -11,13 +13,14 @@ import {
   type Show,
 } from "../show/types";
 import type { Db } from "../show/db";
-import { usePhotos } from "../show/photos";
+import { usePhotos, WIFI } from "../show/photos";
 import { CuesEditor } from "./CueSounds";
 import { DonutEditor } from "./DonutEditor";
 import { ItemsEditor, SettingsEditor } from "./ItemsEditor";
 import { PhotoField } from "./PhotoField";
 import { TextBlocks } from "./TextBlocks";
 import type { SaveState } from "./useShow";
+import { WifiField } from "./WifiField";
 
 const SAVE_LABEL: Record<SaveState, string> = {
   saved: "✓ Tot desat",
@@ -60,7 +63,15 @@ export function Prep(props: {
     onChange({
       ...show,
       title: show.title || report.show.title,
-      order: report.show.order,
+      // What the public may be asked is the session's, not the script's.
+      order: report.show.order.map((item) => {
+        const was = show.order.find((old) => old.type === item.type);
+        if (item.type === "break" || !was || was.type === "break") return item;
+        const next = { ...item };
+        if (was.askSeconds !== undefined) next.askSeconds = was.askSeconds;
+        if (was.asks !== undefined) next.asks = was.asks;
+        return next;
+      }),
       updatedAt: new Date().toISOString(),
     });
   }
@@ -227,6 +238,58 @@ export function Prep(props: {
             />
           </label>
         </div>
+        <WifiField db={props.db} showId={show.id} picture={photos[WIFI]} />
+        {show.order.some((item) => item.type !== "break") && (
+          <>
+            <h3>Preguntes al públic</h3>
+            <p class="muted">
+              Quines proves en poden fer, i els segons que té el públic per
+              respondre (0: sense límit).
+            </p>
+            <div class="ask-provas">
+              {show.order.map((item, i) => {
+                if (item.type === "break") return null;
+                const name = item.title || GAME_LABEL[item.type];
+                const on = asksPublic(item);
+                return (
+                  <div class="row" key={item.id}>
+                    <label class="check">
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        onChange={(e) =>
+                          setItem(i, {
+                            ...item,
+                            asks: e.currentTarget.checked,
+                          })
+                        }
+                      />
+                      {name}
+                    </label>
+                    <input
+                      type="number"
+                      class="num"
+                      min={0}
+                      disabled={!on}
+                      aria-label={`Segons per respondre el públic: ${name}`}
+                      value={item.askSeconds ?? ASK_SECONDS}
+                      onInput={(e) =>
+                        setItem(i, {
+                          ...item,
+                          askSeconds: Math.max(
+                            0,
+                            Math.round(Number(e.currentTarget.value) || 0),
+                          ),
+                        })
+                      }
+                    />
+                    <span class="muted">segons</span>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
       </section>
 
       <section class="card">

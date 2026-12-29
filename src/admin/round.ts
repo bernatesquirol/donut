@@ -36,11 +36,11 @@ export function donutConfig(show: Show): AppConfig {
 }
 
 /**
- * What the show's donut lets out of the admin: "Comença per A" or "Conté la
- * A", and never the clue. That one is only read aloud.
+ * What the show's donut lets out of the admin: "Conté la A" when it does, and
+ * never the clue. That one is only read aloud.
  */
 export function donutRedaction(config: AppConfig): Redaction {
-  return { ...redactionForAudience(config), clue: false };
+  return { ...redactionForAudience(config), clue: false, onlyContains: true };
 }
 
 /** How often a running clock is written down, for a reload in the middle. */

@@ -1,8 +1,10 @@
 import type { AppConfig } from "../config";
+import { fileKey, IN_FILE } from "../file/file";
 import {
   firebaseConfigured,
   type FirebaseConfig,
 } from "../persistence/firebase";
+import { isOffline } from "./offlineFlag";
 
 /**
  * A tiny path-addressed database: the five operations the show needs.
@@ -43,6 +45,8 @@ export const paths = {
   stage: (id: string) => `donut-live/stage/${id}`,
   /** The contestants' photos, apart from the show: they are heavy. */
   photos: (id: string) => `donut-live/photos/${id}`,
+  /** What they were cut from, for the admin only. */
+  originals: (id: string) => `donut-live/photoOriginals/${id}`,
   /** Codes already used, so that no two runs share one. */
   code: (code: string) => `donut-live/codes/${code}`,
   // The public's, by the code of the run: see Control.
@@ -59,14 +63,25 @@ export interface Current {
 }
 
 /** One of each at most: the start page reads the real one and plays the trial. */
-const shared: { trial?: Db; real?: Db } = {};
+const shared: { trial?: Db; real?: Db; offline?: Db } = {};
 
 export function createDb(config: AppConfig): Db {
   if (config.live.trial) return (shared.trial ??= new LocalDb("donut.trial"));
+  if (firebaseConfigured(config.live.firebase) && isOffline()) return localDb();
+  return onlineDb(config);
+}
+
+/** This browser's copy, for the offline mode: see offline.ts. */
+export function localDb(): Db {
+  return (shared.offline ??= new LocalDb("donut.offline.db"));
+}
+
+/** The real one, offline mode or not. */
+export function onlineDb(config: AppConfig): Db {
   const fb = config.live.firebase;
   return (shared.real ??= firebaseConfigured(fb)
     ? new FirebaseDb(fb)
-    : new LocalDb("donut.db"));
+    : new LocalDb(IN_FILE ? fileKey : "donut.db"));
 }
 
 /** Firebase rejects `undefined`; a JSON round trip drops it. */

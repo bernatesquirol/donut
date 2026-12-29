@@ -85,6 +85,7 @@ export function upgrade(show: Show): Show {
 export async function deleteShow(db: Db, id: string): Promise<void> {
   await db.remove(paths.show(id));
   await db.remove(paths.photos(id));
+  await db.remove(paths.originals(id));
 }
 
 export function listShows(
@@ -203,7 +204,7 @@ export async function openRun(db: Db, showId: string): Promise<void> {
     if (id === showId) continue;
     const control = JSON.parse(json) as Control;
     if (!control.code) continue;
-    const closed: Control = { ...control, code: "", ask: null, turn: null };
+    const closed: Control = { ...control, code: "", ask: null };
     writes[paths.control(id)] = JSON.stringify(closed);
     writes[paths.stage(id)] = null;
   }

@@ -404,6 +404,33 @@ export class Match {
     this.changed();
   }
 
+  /**
+   * Put a letter on the table, whoever's and wherever it is. One already
+   * ruled goes back to unasked, points included, to be ruled again. The clock
+   * only goes on if it is the same contestant's.
+   */
+  pick(seatIndex: number, index: number): void {
+    const s = this.state;
+    const seat = s.seats[seatIndex];
+    const entry = seat?.entries[index];
+    if (s.result || !entry || !isPlayable(entry)) return;
+    if (seatIndex === s.turn && index === seat.index) return;
+    this.syncClock();
+    this.push();
+    if (seatIndex !== s.turn) {
+      s.running = false;
+      s.seats[s.turn].strikes = 0;
+      s.turn = seatIndex;
+    }
+    const was = seat.rulings[index];
+    if (was === "correct") seat.correct--;
+    if (was === "wrong") seat.wrong--;
+    if (was === "correct" || was === "wrong") seat.rulings[index] = "open";
+    seat.index = index;
+    retire(seat);
+    this.changed();
+  }
+
   /** Put the letter on the table back to unasked. */
   reopen(): void {
     const seat = this.seat;

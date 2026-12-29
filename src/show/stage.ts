@@ -11,7 +11,6 @@ import {
   type Stage,
   type StageGame,
 } from "./types";
-import { turnOf } from "./turn";
 import { publicName } from "./words";
 
 /**
@@ -98,7 +97,6 @@ function stageGame(
   control: Control,
   players: [string, string],
 ): StageGame {
-  const turn = turnOf(game, control);
   const base: StageGame = {
     kind: game.type,
     title: game.title || GAME_LABEL[game.type],
@@ -109,7 +107,6 @@ function stageGame(
     marks: marksOf(game, control),
     reveal: null,
     room: "",
-    turn: turn && { endsAt: turn.endsAt, left: turn.left },
   };
   const p = progressOf(control, game);
 
@@ -224,7 +221,6 @@ export function stageOf(show: Show, control: Control, rev: number): Stage {
       name,
       total: t[i],
       wildcardsUsed: control.wildcards[i] ?? 0,
-      phoned: control.phoned?.[i] ?? false,
     })),
     game,
     breakLabel:

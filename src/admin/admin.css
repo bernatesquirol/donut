@@ -306,24 +306,6 @@ table.items input.letter {
   background: var(--control);
   border-color: var(--control-line);
 }
-.read-out {
-  margin: 10px 0;
-  padding: 8px 12px;
-  border-left: 3px solid var(--amber-line);
-  background: var(--panel-2);
-  max-height: 40vh;
-  overflow-y: auto;
-}
-.read-out summary {
-  color: var(--amber);
-  font-size: 12px;
-  cursor: pointer;
-}
-.read-out p {
-  white-space: pre-wrap;
-  font-size: 15px;
-  line-height: 1.5;
-}
 button.add-item {
   margin-top: 8px;
 }
@@ -392,6 +374,12 @@ button.primary kbd {
   .live {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+button.offline-switch.on {
+  background: #f0b429;
+  border-color: #f0b429;
+  color: #111;
+  font-weight: 700;
 }
 .live-tools {
   margin-bottom: 14px;
@@ -594,6 +582,28 @@ button.brk {
 .doc-text small {
   color: var(--dim);
 }
+/* Every question in its place: nothing here opens, so nothing moves. */
+.doc-row.flat .doc-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 9px 6px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.doc-row.flat .doc-rule button {
+  min-width: 58px;
+  padding: 10px 8px;
+  font-size: 18px;
+}
+.doc-ask {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
 /* The one on the big screen, open. */
 .doc-live {
   margin: 8px 0;
@@ -629,11 +639,11 @@ button.brk {
   text-align: left;
 }
 @media (max-width: 1100px) {
-  /* One column: the points first, and the other boxes after the programme. */
+  /* One column: the screens first, and the other boxes after the programme. */
   .live-side {
     display: contents;
   }
-  .live-side .points {
+  .live-side .screens {
     order: -1;
   }
   .live:not(.desk-moving) .live-side {
@@ -674,9 +684,6 @@ button.sel-zero {
 .panel.donut {
   text-align: center;
 }
-.panel.donut .read-out {
-  text-align: left;
-}
 .off-stage {
   text-align: left;
   margin-bottom: 8px;
@@ -706,6 +713,7 @@ button.sel-zero {
   color: var(--text);
 }
 .donut-rule {
+  margin-bottom: 16px;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
@@ -752,6 +760,20 @@ button.sel-zero {
   gap: 6px;
   margin-top: 10px;
 }
+.points .totals {
+  font-size: 17px;
+}
+.points .totals thead th {
+  font-size: 26px;
+  color: var(--text);
+  text-transform: uppercase;
+}
+.points .totals-sum b {
+  font-size: 44px;
+}
+.rosco i:not(.empty) {
+  cursor: pointer;
+}
 .rosco i {
   aspect-ratio: 1;
   display: flex;
@@ -762,7 +784,6 @@ button.sel-zero {
   border: 2px solid transparent;
   border-radius: 50%;
   background: var(--faint);
-  cursor: help;
 }
 .rosco i.empty {
   opacity: 0.35;
@@ -842,6 +863,67 @@ button.sel-zero {
 }
 .photo-field {
   margin: -4px 0 12px;
+}
+.photo-dialog {
+  width: min(400px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 18px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.photo-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.65);
+}
+.photo-dialog h2 {
+  margin: 0 0 12px;
+}
+.photo-dialog input[type="range"] {
+  width: 100%;
+}
+.photo-stage {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  cursor: grab;
+  touch-action: none;
+}
+.photo-stage:active {
+  cursor: grabbing;
+}
+.photo-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* What is out of the circle does not get to the screens. */
+.photo-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 200px rgba(0, 0, 0, 0.6);
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+  pointer-events: none;
+}
+.field.wifi {
+  margin: 10px 0;
+}
+.field.wifi > span {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.wifi-field img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 6px;
 }
 .no-photo {
   display: flex;
@@ -1056,6 +1138,35 @@ ol.board li b {
 .ask-panel {
   border-color: var(--amber-line);
 }
+/* Over the page, at the foot of the window, wherever it is scrolled to. */
+.ask-panel.floating {
+  position: fixed;
+  z-index: 7;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  max-width: 780px;
+  max-height: 60vh;
+  margin: 0 auto;
+  overflow-y: auto;
+  border: 2px solid var(--gold);
+  box-shadow: 0 12px 45px rgba(0, 0, 0, 0.5);
+}
+/* So that the foot of the page can still be scrolled clear of it. */
+.live.asking {
+  padding-bottom: 60vh;
+}
+.ask-rule {
+  margin-bottom: 12px;
+}
+.ask-rule .doc-rule button {
+  min-width: 64px;
+  padding: 8px 14px;
+  font-size: 18px;
+}
+.ask-provas .check {
+  width: 240px;
+}
 .ask-status {
   margin: 10px 0;
   font-size: 12px;
@@ -1093,19 +1204,6 @@ table.groups td.good {
 }
 button.verdict.changed {
   outline: 2px dashed var(--gold);
-}
-.turn-bar {
-  margin: 10px 0;
-}
-.turn-left {
-  min-width: 92px;
-  font-size: 28px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: var(--gold);
-}
-.turn-left.last {
-  color: var(--danger);
 }
 .cue-videos {
   display: flex;

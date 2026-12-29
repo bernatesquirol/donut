@@ -1,3 +1,4 @@
+import { IN_FILE } from "../file/file";
 import type { LiveMatch } from "../live/types";
 import type { Photos } from "../show/photos";
 import type { Player, Stage } from "../show/types";
@@ -17,6 +18,9 @@ export interface PreviewScene {
 
 /** From the frame to the admin: it is there, send it something. */
 export const PREVIEW_READY = "donut-preview-ready";
+
+/** Who the two write to. Files have no origin to name. */
+export const PREVIEW_ORIGIN = IN_FILE ? "*" : location.origin;
 
 export const isPreview = () =>
   new URLSearchParams(location.search).get("preview") === "on";

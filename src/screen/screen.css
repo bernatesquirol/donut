@@ -50,7 +50,7 @@
   animation-duration: 0.7s;
   animation-timing-function: ease-in-out;
 }
-.bs-start img {
+.bs-start img:not(.bs-start-name) {
   view-transition-name: start-logo;
 }
 .bs-start-name {
@@ -81,38 +81,60 @@
   justify-content: center;
   color: #fff;
 }
-.bs-start img {
-  width: 86cqw;
-  max-height: 65cqh;
+.bs-start img:not(.bs-start-name) {
+  width: 80cqw;
+  max-height: 27cqh;
   object-fit: contain;
 }
 .bs-start-name {
-  font-family: var(--slab);
-  font-weight: 700;
-  font-size: min(calc(10cqw * var(--size, 1)), 24cqh);
-  line-height: 1.1;
-  white-space: nowrap;
+  max-width: 86cqw;
+  height: min(calc(44cqh * var(--size, 1)), 64cqh);
+  margin-top: 3cqh;
+  object-fit: contain;
 }
-/* The light screen: the prova and its clock under the logo. The clock's place
-   is kept when there is none, so that nothing jumps. */
-.bs-now {
-  flex: none;
-  padding: 0 3cqw 2cqh;
-  text-align: center;
+/* The light screen while they play: the two of them under the logo. */
+.bs-rivals {
+  grid-area: foot;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 3cqw;
+  padding: 0 4cqw 4cqh;
   color: #fff;
 }
-.bs-now-title {
-  min-height: 1.2em;
-  font-size: calc(6 * var(--u));
-  font-family: var(--slab);
-  font-weight: 700;
+.bs-rival {
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+  min-width: 0;
+}
+/* Facing each other: the second one from the right edge. */
+.bs-rival:last-child {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.bs-rival .bs-photo {
+  width: calc(23 * var(--u));
+  height: calc(23 * var(--u));
+}
+.bs-rival .bs-pname {
+  font-size: min(calc(8 * var(--u)), 5cqw);
+  text-transform: uppercase;
   line-height: 1.2;
 }
-.bs-now-time {
-  height: calc(10 * var(--u));
+.bs-initial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #35324d;
+  font-family: var(--slab);
+  font-weight: 700;
+  font-size: calc(13 * var(--u));
+  text-transform: uppercase;
 }
-.bs-now .bs-turn {
-  margin-left: 0;
+.bs-rival .fit {
+  flex: none;
+  height: calc(14 * var(--u));
+  margin-top: calc(2 * var(--u));
 }
 /* Everybody joins from here: the QR is seen from the last row. */
 @container safe (min-aspect-ratio: 1 / 1) {
@@ -121,6 +143,9 @@
   }
   .scene-lobby .bs-side .bs-qr {
     width: min(100%, 48cqh);
+  }
+  .scene-lobby .bs.with-side:has(.two-ways) {
+    grid-template-columns: minmax(0, 1fr) 48cqw;
   }
 }
 
@@ -247,6 +272,43 @@
   height: auto;
   display: block;
   border-radius: calc(0.8 * var(--u));
+}
+/* With no table under them, the QRs are not left hanging from the top. */
+.bs-side:not(:has(.bs-board)) {
+  justify-content: center;
+  align-content: center;
+}
+/* Side by side, the QRs level whatever their texts take. */
+.bs-ways {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2cqw;
+}
+.bs-way {
+  flex: 1;
+  min-width: 0;
+}
+.bs-qr img {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  /* A QR cut to its edge cannot be read on black. */
+  padding: 4%;
+  background: #fff;
+  border-radius: calc(0.8 * var(--u));
+}
+.bs-scan {
+  margin-bottom: 1cqh;
+  text-align: center;
+  font-size: min(calc(3 * var(--u)), 2.8cqw);
+  line-height: 1.1;
+  font-weight: 700;
+}
+.two-ways .bs-scan {
+  font-size: min(calc(3 * var(--u)), 2cqw);
 }
 .bs-url {
   text-align: center;
@@ -383,7 +445,14 @@
   width: calc(11 * var(--u));
   height: calc(11 * var(--u));
   object-fit: cover;
-  border-radius: 50%;
+  /* Cut by hand, like the donut of the show's name. */
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M97.8 45.2Q98.9 49.6 97.9 54.8L96.6 61.7Q95.7 66.8 94.3 69.7L92.5 73.6Q91.1 76.5 88.9 79.1L86.0 82.6Q83.8 85.2 79.5 88.3L73.8 92.3Q69.6 95.4 66.7 95.9L62.9 96.7Q60.0 97.3 55.8 97.9L50.3 98.7Q46.2 99.3 41.0 97.3L34.1 94.7Q28.9 92.8 24.6 90.4L18.9 87.3Q14.6 85.0 12.6 82.2L10.1 78.3Q8.1 75.5 7.2 72.6L6.0 68.8Q5.1 65.9 4.2 61.1L3.1 54.6Q2.3 49.8 2.5 46.5L2.9 42.1Q3.2 38.7 4.4 35.2L6.0 30.4Q7.2 26.8 10.2 22.6L14.2 17.1Q17.2 12.9 21.0 10.6L26.0 7.6Q29.8 5.3 33.7 4.1L39.0 2.6Q43.0 1.4 47.1 1.6L52.5 2.0Q56.5 2.2 61.9 3.5L68.9 5.1Q74.3 6.4 77.3 8.9L81.2 12.1Q84.2 14.6 85.9 17.1L88.1 20.3Q89.7 22.8 91.4 26.5L93.7 31.3Q95.3 35.0 96.4 39.4Z'/%3E%3C/svg%3E")
+    center / 100% 100% no-repeat;
+}
+/* The other contestant's, so that they are not the same cut. */
+.bs-rival:last-child .bs-photo,
+.bs-player:last-child .bs-photo {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M98.2 46.3Q99.3 51.0 98.6 55.6L97.7 61.7Q97.0 66.3 95.2 69.9L92.6 74.8Q90.8 78.5 88.9 80.2L86.4 82.5Q84.6 84.3 79.3 87.8L72.4 92.5Q67.2 96.0 63.2 96.5L57.8 97.2Q53.8 97.7 50.6 97.7L46.5 97.7Q43.4 97.7 39.2 96.7L33.6 95.4Q29.4 94.4 27.0 92.7L23.8 90.4Q21.4 88.7 17.7 85.6L12.8 81.4Q9.2 78.3 7.4 73.3L5.2 66.6Q3.4 61.5 3.1 57.4L2.5 51.9Q2.1 47.7 2.8 44.1L3.7 39.3Q4.3 35.6 4.9 32.9L5.7 29.3Q6.3 26.6 9.4 23.2L13.7 18.6Q16.8 15.2 21.7 11.6L28.1 6.9Q32.9 3.4 35.4 2.7L38.8 1.7Q41.3 1.0 46.1 1.1L52.5 1.3Q57.3 1.4 60.7 2.1L65.1 3.1Q68.5 3.8 73.1 6.7L79.2 10.5Q83.8 13.4 86.3 17.3L89.7 22.6Q92.2 26.5 93.2 29.2L94.7 32.8Q95.7 35.5 96.8 40.1Z'/%3E%3C/svg%3E");
 }
 .bs-pname {
   flex: 1;
@@ -407,24 +476,12 @@
   width: calc(4 * var(--u));
   height: calc(4 * var(--u));
 }
-/* The call is another kind of wildcard: a little apart. */
-.bs-wild svg:last-child {
-  margin-left: calc(1 * var(--u));
-}
 .bs-wild .wild-cross {
   stroke: var(--spent);
 }
 .bs-player.on .wild-cross {
   stroke: #e2323f;
 }
-.bs-ptotal {
-  font-size: calc(5 * var(--u));
-  font-family: var(--slab);
-  font-weight: 700;
-  min-width: calc(6 * var(--u));
-  text-align: right;
-}
-
 .bs-center .bs-photo {
   width: calc(34 * var(--u));
   height: calc(34 * var(--u));
@@ -697,22 +754,6 @@
   line-height: 1.3;
   font-weight: 600;
 }
-.bs-turn {
-  white-space: nowrap;
-  margin-left: auto;
-  font-size: calc(9 * var(--u));
-  line-height: 1;
-  font-family: var(--slab);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--gold);
-}
-.bs-turn.last {
-  color: var(--danger);
-}
-.bs-turn.paused {
-  color: var(--dim);
-}
 .bs-clock {
   font-size: calc(14 * var(--u));
   line-height: 1;
@@ -830,9 +871,6 @@
 .bs-top.votes b {
   color: var(--gold);
 }
-.bs-ask .bs-turn {
-  margin-left: 0;
-}
 
 /* --- final count and winner ------------------------------------------------- */
 
@@ -845,6 +883,7 @@
   font-size: calc(3.4 * var(--u));
   font-family: var(--slab);
   font-weight: 700;
+  text-transform: uppercase;
   padding: 1.5cqh 2cqw;
   color: var(--gold);
 }
@@ -929,17 +968,25 @@
     border-left: 0;
     border-top: 1px solid var(--line);
   }
-  .bs-side .bs-qr {
+  .bs-side .bs-ways {
     grid-row: 1 / 4;
-    width: 20cqh;
-    max-width: 36cqw;
-    margin: 0;
+    align-items: flex-start;
+  }
+  .bs-side .bs-qr {
+    width: 17cqh;
+    max-width: 32cqw;
+  }
+  .bs-side .two-ways .bs-qr {
+    max-width: 27cqw;
   }
   .bs-side .bs-board {
     grid-column: 3;
     grid-row: 1 / 4;
     margin: 0;
     overflow: hidden;
+  }
+  .bs-side .bs-scan {
+    font-size: 2.2cqw;
   }
   .bs-side :is(.bs-code, .bs-url, .bs-count) {
     grid-column: 2;

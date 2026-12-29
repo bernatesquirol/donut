@@ -133,6 +133,11 @@ export interface Redaction {
    */
   hideWhenPaused: boolean;
   /**
+   * Leave out "Comença per C", which the donut already points at. "Conté la
+   * C" is still said: nothing else does.
+   */
+  onlyContains?: boolean;
+  /**
    * How many panels to word.
    *
    *   "current"  the question on the table and nothing else
@@ -306,7 +311,8 @@ function questionOf(
     };
   }
 
-  const worded = prompt(entry).toUpperCase();
+  const worded =
+    show.onlyContains && !entry.contains ? "" : prompt(entry).toUpperCase();
 
   // The letter stays on show either way — the donut is already pointing at
   // it — but the clue itself waits for the clock. Only ever on a screen that

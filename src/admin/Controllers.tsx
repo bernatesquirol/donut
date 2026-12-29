@@ -1,9 +1,11 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import {
+  asksPublic,
   GAME_LABEL,
   type AskExpected,
   type AskKind,
+  type GameItem,
   type GameProgress,
   type QuoteGame,
   type QuoteProgress,
@@ -26,6 +28,63 @@ export interface AskSpec {
   question: string;
   /** Spend the contestant's public wildcard. Not for the donut's own rule. */
   wildcard: boolean;
+  /** Seconds to answer, when the prova says. */
+  seconds?: number;
+}
+
+/** A question of a prova, put to the public by whoever is in `seat`. */
+export function askFor(
+  game: Exclude<GameItem, { type: "donut" }>,
+  index: number,
+  seat: number,
+): AskSpec {
+  const common = {
+    seat,
+    question: game.items[index].id,
+    wildcard: true,
+    seconds: game.askSeconds,
+  };
+  if (game.type === "spelling") {
+    const item = game.items[index];
+    return {
+      ...common,
+      kind: "spell",
+      heading: `PICALLETRES · PARAULA ${index + 1}`,
+      prompt: item.definition,
+      options: [],
+      expected: { text: item.word, artist: "", option: -1 },
+    };
+  }
+  if (game.type === "song") {
+    const item = game.items[index];
+    return {
+      ...common,
+      kind: "song",
+      heading: `ENDEVINA LA CANÇÓ · CANÇÓ ${index + 1}`,
+      prompt: "Quina cançó és? Títol i artista.",
+      options: [],
+      expected: {
+        text: item.title,
+        textAlso: item.titleAlso,
+        artist: item.artist,
+        artistAlso: item.artistAlso,
+        option: -1,
+      },
+    };
+  }
+  const item = game.items[index];
+  return {
+    ...common,
+    kind: "quote",
+    heading: `QUI HO HA DIT? · FRASE ${index + 1}`,
+    prompt: item.quote,
+    options: item.options.map((o) => publicName(o.label)),
+    expected: {
+      text: publicName(item.options[item.correct]?.label ?? ""),
+      artist: "",
+      option: item.correct,
+    },
+  };
 }
 
 interface Common<G, P extends GameProgress> {
@@ -57,12 +116,10 @@ function End(props: {
     <>
       <div class="ctl-big">{props.text}</div>
       <div class="row">
-        <button onClick={props.onBack}>
-          ← {props.back} <kbd>↑</kbd>
-        </button>
+        <button onClick={props.onBack}>{props.back}</button>
         {props.onLeave && (
           <button class="primary" onClick={() => props.onLeave!(1)}>
-            {props.nextLabel} → <kbd>↓</kbd>
+            {props.nextLabel} <kbd>ESPAI</kbd>
           </button>
         )}
       </div>
@@ -73,10 +130,8 @@ function End(props: {
 /** The same two for every prova, and for the donut. */
 const rulingKeys = (right: () => void, wrong: () => void) => ({
   c: right,
-  ArrowLeft: right,
   Enter: right,
   x: wrong,
-  ArrowRight: wrong,
   Backspace: wrong,
 });
 
@@ -85,9 +140,8 @@ const leaves = (index: number, delta: number, count: number): boolean =>
   index + delta < 0 || index + delta > count;
 
 const stepKeys = (go: (delta: 1 | -1) => void) => ({
-  ArrowDown: () => go(1),
   n: () => go(1),
-  ArrowUp: () => go(-1),
+  " ": () => go(1),
 });
 
 /** Keys for a controller, ignored while typing in a field. */
@@ -121,14 +175,18 @@ function WildcardButtons(props: {
   wildcardsLeft: [number, number];
   asking: boolean;
   only?: number;
+  /** This prova does not ask the public: no buttons, no key. */
+  off: boolean;
   onAsk: (seat: number) => void;
 }) {
   const { only, asking, wildcardsLeft, onAsk } = props;
   useKeys({
     k: () => {
-      if (only !== undefined && !asking && wildcardsLeft[only] > 0) onAsk(only);
+      if (props.off || only === undefined || asking) return;
+      if (wildcardsLeft[only] > 0) onAsk(only);
     },
   });
+  if (props.off) return null;
   return (
     <div class="row wild-row">
       {[0, 1].map((s) =>
@@ -175,7 +233,6 @@ export function SpellingControl(props: Common<SpellingGame, SpellingProgress>) {
       () => mark("wrong"),
     ),
     ...stepKeys(go),
-    " ": () => go(1),
     v: () => !light && setProgress((q) => ({ ...q, revealed: !q.revealed })),
   });
 
@@ -198,22 +255,12 @@ export function SpellingControl(props: Common<SpellingGame, SpellingProgress>) {
       <div class="ctl-kicker">
         PARAULA {p.index + 1} DE {game.items.length} · {show.players[item.seat]}
       </div>
-      <div class="ctl-big">{item.word}</div>
-      <div class="ctl-text">{item.definition}</div>
-      <div class={`ctl-state ${p.marks[p.index]}`}>
-        {p.marks[p.index] === "correct"
-          ? "✓ Correcte"
-          : p.marks[p.index] === "wrong"
-            ? "✗ Incorrecte"
-            : "Sense marcar"}
-        {p.revealed && !light ? " · paraula a la pantalla" : ""}
-      </div>
       <div class="row">
         <button class="good" onClick={() => mark("correct")}>
-          ✓ Correcte <kbd>C</kbd> <kbd>←</kbd>
+          ✓ Correcte <kbd>C</kbd>
         </button>
         <button class="bad" onClick={() => mark("wrong")}>
-          ✗ Incorrecte <kbd>X</kbd> <kbd>→</kbd>
+          ✗ Incorrecte <kbd>X</kbd>
         </button>
         {!light && (
           <>
@@ -229,23 +276,23 @@ export function SpellingControl(props: Common<SpellingGame, SpellingProgress>) {
           </>
         )}
       </div>
+      <div class="ctl-big">{item.word}</div>
+      <div class="ctl-text">{item.definition}</div>
+      <div class={`ctl-state ${p.marks[p.index]}`}>
+        {p.marks[p.index] === "correct"
+          ? "✓ Correcte"
+          : p.marks[p.index] === "wrong"
+            ? "✗ Incorrecte"
+            : "Sense marcar"}
+        {p.revealed && !light ? " · paraula a la pantalla" : ""}
+      </div>
       <WildcardButtons
         players={show.players}
         wildcardsLeft={props.wildcardsLeft}
         asking={props.asking}
+        off={!asksPublic(game)}
         only={item.seat}
-        onAsk={(seat) =>
-          props.openAsk({
-            kind: "spell",
-            seat,
-            heading: `PICALLETRES · PARAULA ${p.index + 1}`,
-            prompt: item.definition,
-            options: [],
-            expected: { text: item.word, artist: "", option: -1 },
-            question: item.id,
-            wildcard: true,
-          })
-        }
+        onAsk={(seat) => props.openAsk(askFor(game, p.index, seat))}
       />
     </div>
   );
@@ -264,7 +311,6 @@ export function SongControl(props: Common<SongGame, SongProgress>) {
 
   useKeys({
     ...stepKeys(go),
-    " ": () => go(1),
     v: () => setProgress((q) => ({ ...q, revealed: !q.revealed })),
   });
 
@@ -309,24 +355,8 @@ export function SongControl(props: Common<SongGame, SongProgress>) {
         players={show.players}
         wildcardsLeft={props.wildcardsLeft}
         asking={props.asking}
-        onAsk={(seat) =>
-          props.openAsk({
-            kind: "song",
-            seat,
-            heading: `ENDEVINA LA CANÇÓ · CANÇÓ ${p.index + 1}`,
-            prompt: "Quina cançó és? Títol i artista.",
-            options: [],
-            expected: {
-              text: item.title,
-              textAlso: item.titleAlso,
-              artist: item.artist,
-              artistAlso: item.artistAlso,
-              option: -1,
-            },
-            question: item.id,
-            wildcard: true,
-          })
-        }
+        off={!asksPublic(game)}
+        onAsk={(seat) => props.openAsk(askFor(game, p.index, seat))}
       />
     </div>
   );
@@ -357,7 +387,6 @@ export function QuoteControl(props: Common<QuoteGame, QuoteProgress>) {
       () => right >= 0 && choose(1 - right),
     ),
     ...stepKeys(go),
-    " ": () => go(1),
     a: () => choose(0),
     b: () => choose(1),
   });
@@ -417,23 +446,9 @@ export function QuoteControl(props: Common<QuoteGame, QuoteProgress>) {
         players={show.players}
         wildcardsLeft={props.wildcardsLeft}
         asking={props.asking}
+        off={!asksPublic(game)}
         only={item.seat}
-        onAsk={(seat) =>
-          props.openAsk({
-            kind: "quote",
-            seat,
-            heading: `QUI HO HA DIT? · FRASE ${p.index + 1}`,
-            prompt: item.quote,
-            options: item.options.map((o) => publicName(o.label)),
-            expected: {
-              text: publicName(item.options[item.correct]?.label ?? ""),
-              artist: "",
-              option: item.correct,
-            },
-            question: item.id,
-            wildcard: true,
-          })
-        }
+        onAsk={(seat) => props.openAsk(askFor(game, p.index, seat))}
       />
     </div>
   );

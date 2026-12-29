@@ -2,6 +2,7 @@ import { createSocket } from "node:dgram";
 import { copyFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
+import { offlineFile } from "./offlineFile";
 
 /**
  * GitHub Pages serves no history fallback: a request for /creator has no
@@ -53,7 +54,7 @@ export default defineConfig(async ({ command, isPreview }) => ({
   // the built index.html, which already has the Pages base baked into every
   // asset URL. Without it, preview 404s on its own bundle.
   base: command === "build" || isPreview ? "/donut/" : "/",
-  plugins: [pagesSpaFallback()],
+  plugins: [pagesSpaFallback(), offlineFile()],
   define: {
     // Dev only: lets the QR code point phones here instead of at "localhost".
     "import.meta.env.VITE_LAN_HOST": JSON.stringify(

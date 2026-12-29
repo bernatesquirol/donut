@@ -83,33 +83,43 @@ name of each quote. Check what was understood, and fix anything in the tables.
 Songs have no sound here: somebody plays them. The session saves itself to Firebase a second after the
 last change, and keeps unsaved changes in the browser until it has.
 
-The presenter's own text becomes blocks that introduce or conclude each prova;
-Directe shows them to be read out, and no other screen does.
+The presenter's own text becomes blocks that introduce or conclude each prova.
+They stay in the preparation: neither Directe nor the big screen shows them.
 
 Every prova is shown in full and every text is a field; on the donut, click a
 clue or a letter on the board itself. Those editors are drawn from a
 JSON Schema per prova in [`src/show/schema.ts`](src/show/schema.ts): to give a
 question a new field, add it there and to its type in `src/show/types.ts`.
 
-Each contestant can have a photo. It is made small in the browser and kept in
-`donut-live/photos/<show>`, apart from the session, and shows on the big screen.
+Each contestant can have a photo. A popup places it in its circle, zooms it and,
+if wanted, turns it black and white; _Ajusta_ opens it again. The result is kept in
+`donut-live/photos/<show>`, apart from the session, and shows on the big screen;
+what it was cut from is in `donut-live/photoOriginals/<show>`, for the admin only.
 
 **Fitting the big screen (`/admin` → Pantalla).** Margins, one by one or all at
 once, and the size of the texts, saved with the session. The previews are the
 real `/screen` at the size of each kind of projector, for every scene of the
 session. If the session is open, the real screen changes at the same time and
-shows a dotted line where the margins end. _Pantalla senzilla_, on in a new session, keeps it on the
-logo, the prova, the running time and the contestants with their points and wildcards;
-only the donut and a question to the public change it, so the winners are not shown: the end of the show is the logo alone, without points.
+shows a dotted line where the margins end. _Pantalla senzilla_, on in a new session, has
+only four pages: the entrance, the logo again with the two contestants, their photos and
+names at the foot, from the first prova on, the donut, and the logo at the end. No points are on it, and
+only a question to the public covers it. Without it, every question has its own scene.
+
+**The show's name** on the big screen is a picture,
+`public/assets/el-donut.png`: white on transparent, for a black background.
+To change it, replace the file.
 
 **Running it (`/admin` → Directe).** The switch at the top of the admin, _Obre-la_, points
 `donut-live/current` at the session, and every `/screen` and `/join` that is
 connected follows — one link per role, never one per episode. It is one
 document: the whole programme from the logo to the last winner, every question
 with its answer, and the controls opened under the one that is on the big
-screen. `↓` goes all the way down it (in the donut it moves along the letters:
-use the button under it), a click on any question puts that one on, and `✓` `✕`
-rule any of them. The points are in a small box over the list of the programme. _Mou els requadres_ lets you drag the panels; that browser
+screen. With _Pantalla senzilla_ no question is on it, so none opens: every one has its
+`✓` `✕`, or its song and artist points, in its place, to rule in any order, and
+the box at the side changes what the big screen shows. There are no arrow keys. The totals,
+the donut's point per letter included, are at the foot, with the public wildcards,
+which can be spent or given back by hand. In the donut, a click on any letter
+asks it, or asks it again. _Mou els requadres_ lets you drag the panels; that browser
 remembers where. The admin's state, the donut's round included, is saved as it
 changes, so a reloaded tab carries on, with the clock stopped.
 
@@ -128,14 +138,29 @@ contestants' points as they were. Opening it again gives it a new code.
 black, with the QR and the public's table in a strip on the right while the
 session is open. After it the QR is gone for the whole show; the table comes
 back while a question is put to the public.
-Its light/dark button shows when the pointer is on its corner.
+A picture of the Wi-Fi's own QR, uploaded in the preparation, goes beside the other,
+to be scanned first. Its light/dark button shows when the pointer is on its corner.
 
-**Clocks and sounds.** Picalletres and Qui ho ha dit? give the
-contestants some seconds (0 for no limit). `P` starts the clock once the
-question is read, pauses it and carries on; songs have none. A
-wildcard pauses it and a ruling ends it, but running out rules nothing: that is
-the admin's. Right, wrong, ten seconds left and time up each have a sound,
+**Sounds.** Right, wrong, ten seconds left and time up each have a sound,
 built in until the preparation gives it a file or a YouTube link.
+
+**Offline mode.** _Mode offline_, at the top of the admin, runs the show in one
+browser, with no network: the admin in one tab and `/screen` in another, both of
+which follow the switch by themselves. There are no phones, so the wildcards are
+spent by hand. While there is a connection the admin keeps a copy of the session
+in the browser, so it can be pressed after the network has gone. **Open both
+tabs before that**: a page cannot be loaded without it. Songs on YouTube do not
+sound either. Pressing it again saves what was done to Firebase and goes back; with
+no connection it says so and stays offline. A session that somebody changed online meanwhile
+is kept apart, as «… (fora de línia)». See [`src/show/offline.ts`](src/show/offline.ts).
+
+**The show in a file.** _Descarrega-ho tot_, in the admin, downloads one HTML file
+with the admin, the big screen and a copy of the session, points included. A
+double click opens it in Chrome or Edge, with no internet, no server and nothing to
+install, and _Pantalla gran_ opens the other tab. It is a session of its own: it is
+kept in that browser, under that file, and nothing goes back to Firebase. It has no
+phones, no uploaded sounds and nothing from YouTube. The build makes it empty, as
+`offline.html`: see [`offlineFile.ts`](offlineFile.ts) and [`src/file`](src/file/file.ts).
 
 **The public.** People scan the QR or type the code, then a name (it pops up on the big screen),
 and wait. When a contestant spends the public wildcard — or the donut's clock is
@@ -144,14 +169,16 @@ on-screen keyboard for spelling and the donut (the phone's own keyboard, with
 its dictionary, never opens), two text boxes for a song, two buttons for a
 quote. A countdown runs on every screen, for the seconds each prova gives the
 public in the preparation (0 for no limit), and the answers close when it ends.
-The phone call is the other wildcard, one per contestant: it happens outside of
-this, so the admin only marks it as used, beside the public's.
 Answers are marked automatically ([`src/show/judge.ts`](src/show/judge.ts):
-exact spelling for Picalletres, forgiving for the rest), the admin can flip any
-group of identical answers, and one button closes the answers and puts
-the counts on the big screen without saying which is right. The contestant then
-answers, and ruling that answer reveals the right one and gives the public its
-points.
+exact spelling for Picalletres, forgiving for the rest). In Directe a panel
+floats at the foot of the window while the question lasts: one button closes the
+answers and puts the counts on the big screen without saying which is right; the
+contestant then answers, and marking that answer, there or in its row, reveals
+the right one and gives the public its points; the last button takes it off the
+screen. Any group of identical answers can be flipped there too.
+
+Which proves can ask the public is set next to their seconds, at the top of the
+preparation: all of them but the donut, until somebody ticks it.
 
 **What the screens can read.** The big screen and the phones read a `Stage`
 ([`src/show/stage.ts`](src/show/stage.ts)) the admin publishes, not the
@@ -185,9 +212,9 @@ while they do it. Press `H` in the game for this list on screen.
 | `M`               | mute or unmute the cues                              |
 | `R`               | restart the round — asks first                       |
 
-Directe has the same keys, plus `K` to ask the public. They act on whatever is
-on the big screen: in the other proves `C` and `X` rule the answer, `SPACE`
-goes on to the next question and `P` runs the contestant's clock. The panel
+Directe has the same keys, but for the arrows, plus `K` to ask the public. They
+are the donut's while it is on the big screen. Without _Pantalla senzilla_, in the other proves `C` and
+`X` rule the answer and `SPACE` goes on to the next question. The panel
 _Tecles_ lists the ones that work at each moment.
 
 `Z` covers everything, so a mis-key under time pressure is always

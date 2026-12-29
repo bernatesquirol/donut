@@ -3,7 +3,11 @@ import { Match } from "../game/match";
 import { viewOf } from "../game/view";
 import { liveOf } from "../live/project";
 import { link } from "../router";
-import { PREVIEW_READY, type PreviewScene } from "../screen/preview";
+import {
+  PREVIEW_ORIGIN,
+  PREVIEW_READY,
+  type PreviewScene,
+} from "../screen/preview";
 import type { Db } from "../show/db";
 import { usePhotos } from "../show/photos";
 import { stageOf } from "../show/stage";
@@ -114,9 +118,9 @@ export function ScreenSetup(props: {
             Pantalla senzilla
           </label>
           <p class="muted">
-            Només la portada, la prova, el temps, i els punts i els comodins
-            dels concursants. Canvia per al Donut i quan es juga el comodí del
-            públic.
+            L'entrada, i des de la primera prova els dos concursants amb la foto
+            i els comodins, sense punts. Només canvia per al Donut i quan es
+            juga el comodí del públic.
           </p>
           <h2>Marges</h2>
           <Slider
@@ -277,7 +281,7 @@ function Screen(props: { w: number; h: number; scene: PreviewScene }) {
   const latest = useRef(scene);
   latest.current = scene;
   const send = () =>
-    frame.current?.contentWindow?.postMessage(latest.current, location.origin);
+    frame.current?.contentWindow?.postMessage(latest.current, PREVIEW_ORIGIN);
 
   useEffect(() => {
     const hear = (e: MessageEvent) => {
@@ -468,7 +472,7 @@ function scenesOf(show: Show): Sample[] {
       id: "sample",
       kind: "word",
       seat: 0,
-      heading: "COMENÇA PER D",
+      heading: "LLETRA D",
       prompt:
         "Rosca de pasta fregida, sovint amb sucre per sobre, que es menja per esmorzar o per berenar.",
       options: [],
