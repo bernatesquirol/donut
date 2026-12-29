@@ -15,6 +15,7 @@ import {
   type SongGame,
   type SongItem,
   type SpellingGame,
+  type SpellingItem,
   type TextBlock,
 } from "./types";
 
@@ -26,9 +27,11 @@ import {
  * way it comes out of Word or a PDF — headings, intro paragraphs, music cues
  * and all — and picks out what it recognises:
  *
- *   PICALLETRES            "1- Esbarzer: Planta arbustiva…"
+ *   PICALLETRES            "1- Esbarzer: Planta arbustiva…", or under a
+ *                          "BLOC A (ANNA)" heading just "Esbarzer: Planta…"
  *   ENDEVINA LA CANÇÓ      "7 segons" headings, then
  *                          "- Californication - Red Hot Chili Peppers (1999), …"
+ *                          with or without the first dash
  *   QUI HO HA DIT?         "- “quote” (Name A o Name B)"
  *   DONUT 1 / DONUT 2      "A - clue (answer)", as the creator already reads
  *   PUBLICITAT - X         an ad break in the running order
@@ -53,8 +56,23 @@ export interface ParseReport {
 
 type Section =
   | { kind: "none" }
-  | { kind: "spelling"; game: SpellingGame }
-  | { kind: "song"; game: SongGame; seconds: number }
+  | {
+      kind: "spelling";
+      game: SpellingGame;
+      /** Under a BLOC heading, where words need no number. */
+      bloc: boolean;
+      /** Whose block it is, when its heading names somebody. */
+      seat: number | null;
+      /** The words have numbers, so a line without one is a wrapped line. */
+      numbered: boolean;
+    }
+  | {
+      kind: "song";
+      game: SongGame;
+      seconds: number;
+      /** Under an "N segons" heading, where songs need no dash. */
+      phase: boolean;
+    }
   | { kind: "quote"; game: QuoteGame; lines: string[] }
   | { kind: "donut"; game: DonutGame; board: number; lines: string[][] };
 
@@ -64,7 +82,7 @@ function squash(line: string): string {
 }
 
 const HEADINGS =
-  /^(PICALLETRES|ENDEVINA LA CANCO|QUI HO HA DIT\??|(EL )?DONUT( [12])?|BLOC [AB]|PUBLICITAT\b.*)$/;
+  /^(PICALLETRES|ENDEVINA LA CANCO|QUI HO HA DIT\??|(EL )?DONUT( [12])?|BLOC [AB]( ?\([^)]*\))?|PUBLICITAT\b.*)$/;
 
 /**
  * A bold heading run straight into the next line's text — "**PICALLETRES**Sona
@@ -122,6 +140,8 @@ export function parseScript(
   /** There was a blank line before this one, and what came before that. */
   let gap = false;
   let before = "";
+  /** Words whose contestant the script names; the rest alternate. */
+  const seated = new Set<SpellingItem>();
 
   const lines = text
     .replace(/\r\n?/g, "\n")
@@ -210,7 +230,13 @@ export function parseScript(
         items: [],
       };
       begin(game);
-      section = { kind: "spelling", game };
+      section = {
+        kind: "spelling",
+        game,
+        bloc: false,
+        seat: null,
+        numbered: false,
+      };
       return;
     }
     if (/^ENDEVINA LA CANCO$/.test(k)) {
@@ -224,7 +250,7 @@ export function parseScript(
         items: [],
       };
       begin(game);
-      section = { kind: "song", game, seconds: 7 };
+      section = { kind: "song", game, seconds: 7, phase: false };
       return;
     }
     if (/^QUI HO HA DIT\??$/.test(k)) {
@@ -272,7 +298,14 @@ export function parseScript(
       return;
     }
 
-    if (/^BLOC\b/.test(k)) return;
+    if (/^BLOC\b/.test(k)) {
+      if (section.kind === "spelling") {
+        section.bloc = true;
+        section.seat = blocSeat(k, players);
+        block = null;
+      }
+      return;
+    }
     // The final count is not part of the donut.
     if (section.kind === "donut" && /^RECOMPTE\b/.test(k)) close();
 
@@ -285,14 +318,33 @@ export function parseScript(
     const phase = section.kind === "song" && /^(\d+)\s*SEGONS?$/.exec(k);
     if (phase && section.kind === "song") {
       section.seconds = Number(phase[1]);
+      section.phase = true;
       return;
     }
-    if (isQuestion(section.kind, raw)) {
+    // "Sempre dono pas a la publi": the presenter, even right after a song.
+    const handover = /\b(DONO|DONEM) PAS A LA PUBLI/.test(k);
+    // The same questions, written without their number or their dash.
+    const fresh = gap || /[.!?:)\]"”»*]$/.test(before) || isHeading(before);
+    if (section.kind === "spelling" && SPELLING_LINE.test(raw)) {
+      section.numbered = true;
+    }
+    const bare =
+      !handover &&
+      ((section.kind === "spelling" &&
+        section.bloc &&
+        !section.numbered &&
+        BARE_WORD.test(unstar(raw))) ||
+        (section.kind === "song" &&
+          section.phase &&
+          !/^[-–•]/.test(raw) &&
+          (BARE_SONG.test(unstar(raw)) ||
+            (fresh && BARE_TITLE.test(unstar(raw))))));
+    if (bare || isQuestion(section.kind, raw)) {
       started = true;
       aside = false;
       block = null;
     } else {
-      const cue = /^SONA\b/.test(k) || /^- [^"“«()]* -$/.test(raw);
+      const cue = handover || /^SONA\b/.test(k) || /^- [^"“«()]* -$/.test(raw);
       // A line that is not a question is usually the last one wrapping. It is
       // the presenter again when a finished sentence and a blank line come
       // before it.
@@ -306,10 +358,21 @@ export function parseScript(
     // --- content ---------------------------------------------------------
     switch (section.kind) {
       case "spelling":
-        readSpelling(section.game, raw);
+        readSpelling(section.game, raw, bare);
+        if (section.seat !== null) {
+          const word = section.game.items.at(-1);
+          if (word) {
+            word.seat = section.seat;
+            seated.add(word);
+          }
+        }
         break;
       case "song":
-        readSong(section.game, raw, section.seconds);
+        readSong(
+          section.game,
+          bare ? `- ${unstar(raw)}` : raw,
+          section.seconds,
+        );
         break;
       case "quote":
         section.lines.push(raw);
@@ -326,7 +389,9 @@ export function parseScript(
     if (item.type === "spelling") {
       if (item.items.length === 0)
         warnings.push("Picalletres: cap paraula reconeguda.");
-      item.items.forEach((it, i) => (it.seat = i % 2));
+      item.items.forEach((it, i) => {
+        if (!seated.has(it)) it.seat = i % 2;
+      });
     }
     if (item.type === "song") {
       if (item.items.length === 0)
@@ -373,6 +438,20 @@ function isQuestion(kind: GameItem["type"], line: string): boolean {
   }
 }
 
+const isHeading = (line: string) =>
+  HEADINGS.test(key(line)) || /^\d+\s*SEGONS?$/.test(key(line));
+
+/**
+ * "BLOC A (ANNA)" is Anna's, whichever side she is on. A name that is not a
+ * contestant's goes by the letter, and a block with no name is nobody's.
+ */
+function blocSeat(heading: string, players: [string, string]): number | null {
+  const m = /^BLOC ([AB])\s*\(([^)]+)\)/.exec(heading);
+  if (!m) return null;
+  const named = players.findIndex((p) => key(p) === m[2].trim());
+  return named >= 0 ? named : m[1] === "A" ? 0 : 1;
+}
+
 /** One more line of prose: a new paragraph, a new line, or the same one. */
 function join(text: string, line: string, gap: boolean): string {
   if (!text) return line;
@@ -391,8 +470,11 @@ function join(text: string, line: string, gap: boolean): string {
 /** "1- Esbarzer: Planta arbustiva…" — the number, the word, the definition. */
 const SPELLING_LINE = /^(\d{1,2})\s*[-–.)]\s*([^:]{1,60}?)\s*:\s*(.*)$/;
 
-function readSpelling(game: SpellingGame, line: string): void {
-  const m = SPELLING_LINE.exec(line);
+/** "Esbarzer: Planta arbustiva…" — one capitalised word, under a BLOC. */
+const BARE_WORD = /^()(\p{Lu}[\p{L}\p{M}·.'’-]*)\s*:\s*(.*)$/u;
+
+function readSpelling(game: SpellingGame, line: string, bare: boolean): void {
+  const m = bare ? BARE_WORD.exec(unstar(line)) : SPELLING_LINE.exec(line);
   if (m) {
     game.items.push({
       id: shortId("w"),
@@ -418,6 +500,15 @@ function readSpelling(game: SpellingGame, line: string): void {
 const SONG_LINE =
   /^[-–•]\s*(.+?)\s*[-–]\s+(?:de\s+)?(.+?)\s*\((\d{4})\)\s*[,.\-–:]?\s*(.*)$/i;
 
+/** "Hung Up - Madonna (2005), …", under an "N segons" heading. */
+const BARE_SONG = /^\S.{0,80}?\s*[-–]\s+[^()]{1,60}\(\d{4}\)/;
+/** "Bola de Drac - la sintonia de TV3…": no year to be sure by. */
+const BARE_TITLE = /^[^\s\p{Ll}].{0,80}?\s+[-–]\s+\S/u;
+
+/** A description where the artist should be: "la sintonia de TV3 que va…" */
+const isDescription = (s: string) =>
+  /^\p{Ll}/u.test(s) && s.split(" ").length > 3;
+
 function readSong(game: SongGame, line: string, seconds: number): void {
   const m = SONG_LINE.exec(line);
   if (m) {
@@ -434,12 +525,14 @@ function readSong(game: SongGame, line: string, seconds: number): void {
   // No year: "- Title - Artist".
   const loose = /^[-–•]\s*(.+?)\s*[-–]\s+(?:de\s+)?(.+)$/.exec(line);
   if (loose) {
+    const rest = unstar(loose[2]);
+    const described = isDescription(rest);
     game.items.push({
       id: shortId("s"),
       title: unstar(loose[1]),
-      artist: unstar(loose[2]),
+      artist: described ? "" : rest,
       year: "",
-      blurb: "",
+      blurb: described ? capitalise(rest) : "",
       seconds,
     });
     return;
