@@ -105,6 +105,9 @@ only four pages: the entrance, the logo again with the two contestants, their ph
 names at the foot, from the first prova on, the donut, and the logo at the end. No points are on it, and
 only a question to the public covers it. Without it, every question has its own scene.
 
+The wildcards are only in the admin, and the definitions of Picalletres too: they are
+read aloud, and neither the big screen nor the phones show them.
+
 **The show's name** on the big screen is a picture,
 `public/assets/el-donut.png`: white on transparent, for a black background.
 To change it, replace the file.

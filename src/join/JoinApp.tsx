@@ -362,7 +362,7 @@ function AskForm(props: {
         )}
       </div>
       <div class="ph-heading">{ask.heading}</div>
-      {ask.kind !== "song" && (
+      {ask.kind !== "song" && ask.prompt && (
         <div class="ph-prompt">
           {ask.kind === "quote" ? `“${ask.prompt}”` : ask.prompt}
         </div>

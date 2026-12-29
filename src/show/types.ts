@@ -311,7 +311,7 @@ export interface PublicAsk {
   kind: AskKind;
   /** Who used the wildcard, -1 for none. */
   seat: number;
-  /** The definition, the clue, or the quote. */
+  /** The clue or the quote. None for spelling: it is read out. */
   prompt: string;
   /** Donut: "LLETRA C". Spelling: "PARAULA 3". */
   heading: string;
@@ -392,7 +392,6 @@ export interface Stage {
 export interface StagePlayer {
   name: string;
   total: number;
-  wildcardsUsed: number;
 }
 
 export interface StageGame {

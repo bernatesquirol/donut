@@ -117,7 +117,6 @@ function stageGame(
       ...base,
       heading: `PARAULA ${p.index + 1} DE ${game.items.length}`,
       seat: item.seat,
-      text: item.definition,
       reveal: p.revealed
         ? {
             answer: item.word,
@@ -220,7 +219,6 @@ export function stageOf(show: Show, control: Control, rev: number): Stage {
     players: show.players.map((name, i) => ({
       name,
       total: t[i],
-      wildcardsUsed: control.wildcards[i] ?? 0,
     })),
     game,
     breakLabel:
@@ -238,7 +236,8 @@ export function stageOf(show: Show, control: Control, rev: number): Stage {
           kind: ask.kind,
           seat: ask.seat,
           heading: ask.heading,
-          prompt: ask.prompt,
+          // The definition is read out, and no screen has it.
+          prompt: ask.kind === "spell" ? "" : ask.prompt,
           options: ask.options,
           phase: ask.phase,
           endsAt: ask.endsAt ?? 0,

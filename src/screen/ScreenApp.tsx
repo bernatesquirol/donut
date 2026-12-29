@@ -10,7 +10,6 @@ import { renderSVG } from "uqr";
 import { loadConfig, type AppConfig } from "../config";
 import type { LiveMatch } from "../live/types";
 import { deviceLink, link } from "../router";
-import { WildcardIcon } from "../ui/WildcardIcon";
 import { createBoard } from "../game/board";
 import { donutShape, snippet } from "../game/cut";
 import { leaderboard, moves, publicWinners } from "../show/ask";
@@ -21,7 +20,6 @@ import { usePhotos, WIFI, type Photos } from "../show/photos";
 import { followStage } from "../show/store";
 import {
   NO_MARGINS,
-  WILDCARDS,
   type Answer,
   type Mark,
   type Player,
@@ -192,7 +190,7 @@ interface Arrival {
 /**
  * The page. On the right, at the entrance, how to join; and there and while a
  * question is put to the public, their leaderboard. Along the foot: the two contestants, their
- * points and their wildcards.
+ * points.
  */
 export function ScreenView(
   props: Source & {
@@ -248,7 +246,8 @@ export function ScreenView(
   const count = Object.keys(players).length;
   const lobby = stage.scene === "lobby";
   const final = stage.scene === "winner" || stage.scene === "publicWinner";
-  const answering = stage.game?.seat ?? -1;
+  // The question put to the public may not be the one that is on.
+  const answering = stage.ask ? stage.ask.seat : (stage.game?.seat ?? -1);
   // At the entrance, as soon as there is a session to join.
   const side = !!code && (lobby || (!!stage.ask && !final));
 
@@ -320,17 +319,7 @@ export function ScreenView(
 
         {/* The donut names both contestants itself, and needs the height. */}
         {!lobby && !final && !donut && (
-          <footer class="bs-players">
-            {seatsOf(stage).map(({ p, i }) => (
-              <div class={`bs-player ${answering === i ? "on" : ""}`} key={i}>
-                <Photo src={photos[i]} />
-                <div class="bs-pname">
-                  <div class="bs-name">{p.name}</div>
-                  <Wildcards player={p} />
-                </div>
-              </div>
-            ))}
-          </footer>
+          <Players stage={stage} photos={photos} answering={answering} />
         )}
       </div>
     </Page>
@@ -396,22 +385,32 @@ function Versus(props: { stage: Stage; photos: Photos }) {
         <main class="bs-main">
           <Start />
         </main>
-        <footer class="bs-rivals">
-          {seatsOf(stage).map(({ p, i }) => (
-            <div class="bs-rival" key={i}>
-              {photos[i] ? (
-                <Photo src={photos[i]} />
-              ) : (
-                <div class="bs-photo bs-initial">
-                  {[...p.name.trim()][0] ?? "?"}
-                </div>
-              )}
-              <div class="bs-pname bs-name">{p.name}</div>
-            </div>
-          ))}
-        </footer>
+        <Players stage={stage} photos={photos} answering={-1} />
       </div>
     </Page>
+  );
+}
+
+/** The two contestants along the foot, with whoever is answering lit up. */
+function Players(props: { stage: Stage; photos: Photos; answering: number }) {
+  const { stage, photos, answering } = props;
+  return (
+    <footer class="bs-players">
+      {seatsOf(stage).map(({ p, i }) => (
+        <div class={`bs-player ${answering === i ? "on" : ""}`} key={i}>
+          {photos[i] ? (
+            <Photo src={photos[i]} />
+          ) : (
+            <div class="bs-photo bs-initial">
+              {[...p.name.trim()][0] ?? "?"}
+            </div>
+          )}
+          <Fit class="bs-player-name">
+            <div class="fit-word">{p.name}</div>
+          </Fit>
+        </div>
+      ))}
+    </footer>
   );
 }
 
@@ -441,17 +440,6 @@ function Page(props: {
 
 function Photo(props: { src: string }) {
   return props.src ? <img class="bs-photo" src={props.src} alt="" /> : null;
-}
-
-function Wildcards(props: { player: StagePlayer }) {
-  const { wildcardsUsed } = props.player;
-  return (
-    <div class="bs-wild">
-      {Array.from({ length: WILDCARDS }, (_, n) => (
-        <WildcardIcon key={n} spent={n < wildcardsUsed} />
-      ))}
-    </div>
-  );
 }
 
 function Code(props: { code: string }) {
@@ -560,7 +548,6 @@ function GameView(props: {
               </span>
             </div>
           ) : null}
-          <div class={`bs-def ${reveal ? "small" : ""}`}>{game.text}</div>
           <Marks game={game} stage={stage} />
         </Fit>
       )}
@@ -698,7 +685,7 @@ function AskView(props: {
               : ` · COMODÍ ${deName(who).toUpperCase()}`)}
         </div>
         <div class="bs-heading">{ask.heading}</div>
-        {ask.kind !== "song" && (
+        {ask.kind !== "song" && ask.prompt && (
           <div class="bs-ask-prompt">
             {ask.kind === "quote" ? `“${ask.prompt}”` : ask.prompt}
           </div>
@@ -713,11 +700,15 @@ function AskView(props: {
         {open && (
           <div class="bs-ask-live">
             <span class="pulse">●</span> Responeu des del mòbil ·{" "}
-            <b>{props.answers}</b> respostes
+            <b>{props.answers}</b>{" "}
+            {props.answers === 1 ? "resposta" : "respostes"}
           </div>
         )}
         {!open && !v && (
-          <div class="bs-ask-live">Temps! {props.answers} respostes</div>
+          <div class="bs-ask-live">
+            Temps! {props.answers}{" "}
+            {props.answers === 1 ? "resposta" : "respostes"}
+          </div>
         )}
 
         {v && ask.kind === "quote" && (
