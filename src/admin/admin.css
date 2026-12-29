@@ -485,6 +485,10 @@ button.brk {
 .totals td b {
   color: var(--text);
 }
+.totals .wild-dashes {
+  justify-content: flex-end;
+  margin: 0;
+}
 .totals-sum b {
   font-size: 24px;
   line-height: 1.1;
@@ -1017,17 +1021,21 @@ button.option.on {
   display: flex;
   margin: 2px 0 6px;
 }
-/* Taller than it looks, to be easy to hit. */
 .wild-dashes button {
-  width: 30px;
-  height: 20px;
-  padding: 8px 3px;
+  width: 32px;
+  height: 30px;
+  padding: 3px 4px;
   border: 0;
-  border-radius: 0;
-  background: var(--spare) content-box;
+  background: none;
+  color: var(--text);
 }
-.wild-dashes button.spent {
-  background: var(--spent) content-box;
+.wild-dashes svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+.wild-cross {
+  stroke: var(--spent);
 }
 ol.board {
   margin: 0;

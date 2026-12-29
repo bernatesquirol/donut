@@ -237,6 +237,8 @@ export interface Control {
   adjust: Record<string, [number, number]>;
   /** Wildcards spent, per seat. */
   wildcards: [number, number];
+  /** Who has made their phone call. Only shown: nothing here depends on it. */
+  phoned?: [boolean, boolean];
   /** The question currently put to the public, if any. */
   ask: PublicAsk | null;
   /** Bumped every time a new public question opens. */
@@ -404,6 +406,7 @@ export interface StagePlayer {
   name: string;
   total: number;
   wildcardsUsed: number;
+  phoned: boolean;
 }
 
 export interface StageGame {
@@ -519,6 +522,7 @@ export function defaultSettings(): ShowSettings {
     donutWrongHandsOver: false,
     donutSeconds: DONUT_SECONDS,
     publicPoints: 1,
+    lightScreen: true,
     screen: NO_MARGINS,
   };
 }

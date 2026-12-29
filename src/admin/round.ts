@@ -8,7 +8,7 @@ import {
   type MatchOptions,
   type SavedRound,
 } from "../game/match";
-import { redactionForAudience, viewOf } from "../game/view";
+import { redactionForAudience, viewOf, type Redaction } from "../game/view";
 import { HostSession } from "../live/session";
 import { createTransport } from "../live/transport";
 import { roomPath } from "../live/types";
@@ -27,14 +27,20 @@ export function letterOf(m: Match): string {
 
 /**
  * The script's rule unless the show says otherwise: a wrong answer costs the
- * letter, not the turn. And the big screen has the clue with the clock stopped
- * too.
+ * letter, not the turn.
  */
 export function donutConfig(show: Show): AppConfig {
   const config = loadConfig();
   config.game.strikes = show.settings.donutWrongHandsOver ? 1 : 1000;
-  config.game.hideCluePaused = false;
   return config;
+}
+
+/**
+ * What the show's donut lets out of the admin: "Comença per A" or "Conté la
+ * A", and never the clue. That one is only read aloud.
+ */
+export function donutRedaction(config: AppConfig): Redaction {
+  return { ...redactionForAudience(config), clue: false };
 }
 
 /** How often a running clock is written down, for a reload in the middle. */
@@ -151,7 +157,7 @@ export class Round {
     const { match } = this;
     const config = donutConfig(this.show);
     this.session.publish(
-      viewOf(match.snapshot, this.doc, config, redactionForAudience(config)),
+      viewOf(match.snapshot, this.doc, config, donutRedaction(config)),
       match.clock,
     );
     const [a, b] = match.snapshot.seats;

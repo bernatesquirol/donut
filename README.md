@@ -98,9 +98,9 @@ Each contestant can have a photo. It is made small in the browser and kept in
 once, and the size of the texts, saved with the session. The previews are the
 real `/screen` at the size of each kind of projector, for every scene of the
 session. If the session is open, the real screen changes at the same time and
-shows a dotted line where the margins end. _Pantalla senzilla_ keeps it on the
-logo, the prova, the running time and the contestants with their points;
-only the donut and a question to the public change it, so the winners are not shown.
+shows a dotted line where the margins end. _Pantalla senzilla_, on in a new session, keeps it on the
+logo, the prova, the running time and the contestants with their points and wildcards;
+only the donut and a question to the public change it, so the winners are not shown: the end of the show is the logo alone, without points.
 
 **Running it (`/admin` → Directe).** The switch at the top of the admin, _Obre-la_, points
 `donut-live/current` at the session, and every `/screen` and `/join` that is
@@ -144,9 +144,11 @@ on-screen keyboard for spelling and the donut (the phone's own keyboard, with
 its dictionary, never opens), two text boxes for a song, two buttons for a
 quote. A countdown runs on every screen, for the seconds each prova gives the
 public in the preparation (0 for no limit), and the answers close when it ends.
+The phone call is the other wildcard, one per contestant: it happens outside of
+this, so the admin only marks it as used, beside the public's.
 Answers are marked automatically ([`src/show/judge.ts`](src/show/judge.ts):
 exact spelling for Picalletres, forgiving for the rest), the admin can flip any
-group of identical answers, and _Mostrar què ha respost el públic_ puts
+group of identical answers, and one button closes the answers and puts
 the counts on the big screen without saying which is right. The contestant then
 answers, and ruling that answer reveals the right one and gives the public its
 points.
@@ -270,7 +272,8 @@ Stopping the clock hides the clue on the contestants' screens and on `/view`
 — `game.hideCluePaused`, on by default — so a pause is not free thinking
 time. The letter stays on show, because the donut is already pointing at it;
 it is the clue that goes. `?game.hideCluePaused=off` leaves it up. A session run
-from the admin always leaves it up on the big screen.
+from the admin never sends the clue at all: the big screen only says
+"Comença per A" or "Conté la A", and the clue is read aloud.
 
 The console is exempt. Stopping the clock is what a host does in order to
 adjudicate a disputed answer, or to take a breath before reading the next one

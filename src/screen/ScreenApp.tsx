@@ -1,9 +1,16 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import {
+  useEffect,
+  useErrorBoundary,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
 import { renderSVG } from "uqr";
 import { loadConfig, type AppConfig } from "../config";
 import type { LiveMatch } from "../live/types";
 import { deviceLink, link } from "../router";
+import { WildcardIcon } from "../ui/WildcardIcon";
 import { donutShape, snippet } from "../game/cut";
 import { leaderboard, moves, publicWinners } from "../show/ask";
 import { useCountdown } from "../show/countdown";
@@ -26,6 +33,7 @@ import { deName, pointsLabel } from "../show/words";
 import { DonutBoard } from "./DonutBoard";
 import { Fit } from "./Fit";
 import { isPreview, PREVIEW_READY, type PreviewScene } from "./preview";
+import { useStage } from "./transition";
 
 /** The most names a tie of the public puts on the screen. */
 const MAX_TIED = 12;
@@ -54,7 +62,7 @@ interface Source {
 /** The session that is open. */
 function LiveScreen(props: Source) {
   const { db } = props;
-  const [stage, setStage] = useState<Stage | null>(null);
+  const [stage, setStage] = useStage();
   const [players, setPlayers] = useState<Record<string, Player>>({});
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [arrivals, setArrivals] = useState<Arrival[]>([]);
@@ -111,16 +119,29 @@ function LiveScreen(props: Source) {
   }, [code, askId]);
 
   return (
-    <ScreenView
-      {...props}
-      stage={stage}
-      photos={photos}
-      players={players}
-      answers={Object.keys(answers).length}
-      moved={moves(players, answers)}
-      arrivals={arrivals}
-    />
+    <OrLogo again={stage}>
+      <ScreenView
+        {...props}
+        stage={stage}
+        photos={photos}
+        players={players}
+        answers={Object.keys(answers).length}
+        moved={moves(players, answers)}
+        arrivals={arrivals}
+      />
+    </OrLogo>
   );
+}
+
+/** The logo if what is inside cannot be drawn, until `again` changes. */
+function OrLogo(props: { again: unknown; children: ComponentChildren }) {
+  const [error, retry] = useErrorBoundary((err) =>
+    console.error("[screen] could not draw", err),
+  );
+  useEffect(() => {
+    if (error) retry();
+  }, [props.again]);
+  return error ? <Logo stage={null} /> : <>{props.children}</>;
 }
 
 /** Whatever the admin sends, to see how it looks. */
@@ -195,13 +216,10 @@ export function ScreenView(
     );
   }
 
-  if (!stage || stage.scene === "logo") {
-    return (
-      <Page scene="logo" stage={stage}>
-        <Start />
-      </Page>
-    );
-  }
+  // With nothing to draw it is the logo too. Only the donut starts from black.
+  const nothing = stage?.scene === "game" && !stage.game && !stage.ask;
+  if (!stage || stage.scene === "logo" || nothing)
+    return <Logo stage={stage} />;
 
   const count = Object.keys(players).length;
   const lobby = stage.scene === "lobby";
@@ -285,11 +303,7 @@ export function ScreenView(
                 <Photo src={photos[i]} />
                 <div class="bs-pname">
                   <div class="bs-name">{p.name}</div>
-                  <div class="bs-wild">
-                    {Array.from({ length: WILDCARDS }, (_, n) => (
-                      <i key={n} class={n < p.wildcardsUsed ? "spent" : ""} />
-                    ))}
-                  </div>
+                  <Wildcards player={p} />
                 </div>
                 <div class="bs-ptotal">{p.total}</div>
               </div>
@@ -317,6 +331,8 @@ function LightScreen(props: {
   const { game } = stage;
   /** Only at the entrance. */
   const qr = stage.scene === "lobby" && !!stage.code;
+  /** The logo and the end of the show: nothing else, not even the points. */
+  const alone = !["lobby", "game", "break"].includes(stage.scene);
   return (
     // The entrance's page: black, because the logo is white, and a big QR.
     <Page scene="lobby" stage={stage}>
@@ -339,17 +355,20 @@ function LightScreen(props: {
             <div class="bs-url">{props.address}</div>
           </aside>
         )}
-        <footer class="bs-players">
-          {seatsOf(stage).map(({ p, i }) => (
-            <div class="bs-player" key={i}>
-              <Photo src={photos[i]} />
-              <div class="bs-pname">
-                <div class="bs-name">{p.name}</div>
+        {!alone && (
+          <footer class="bs-players">
+            {seatsOf(stage).map(({ p, i }) => (
+              <div class="bs-player" key={i}>
+                <Photo src={photos[i]} />
+                <div class="bs-pname">
+                  <div class="bs-name">{p.name}</div>
+                  <Wildcards player={p} />
+                </div>
+                <div class="bs-ptotal">{p.total}</div>
               </div>
-              <div class="bs-ptotal">{p.total}</div>
-            </div>
-          ))}
-        </footer>
+            ))}
+          </footer>
+        )}
       </div>
     </Page>
   );
@@ -359,8 +378,7 @@ function LightScreen(props: {
 function nowOn(stage: Stage): string {
   if (stage.scene === "game") return stage.game?.title ?? "";
   if (stage.scene === "break") return stage.breakLabel;
-  if (stage.scene === "logo" || stage.scene === "lobby") return "";
-  return "Recompte final";
+  return "";
 }
 
 /** The whole projector, and inside it the part the admin says can be seen. */
@@ -389,6 +407,18 @@ function Page(props: {
 
 function Photo(props: { src: string }) {
   return props.src ? <img class="bs-photo" src={props.src} alt="" /> : null;
+}
+
+function Wildcards(props: { player: StagePlayer }) {
+  const { wildcardsUsed, phoned } = props.player;
+  return (
+    <div class="bs-wild">
+      {Array.from({ length: WILDCARDS }, (_, n) => (
+        <WildcardIcon key={n} kind="public" spent={n < wildcardsUsed} />
+      ))}
+      <WildcardIcon kind="phone" spent={phoned} />
+    </div>
+  );
 }
 
 function Code(props: { code: string }) {
@@ -431,6 +461,14 @@ function Backdrop(props: { name: string }) {
 }
 
 /** The station's logo and the show's name: before, between and at the entrance. */
+function Logo(props: { stage: Stage | null }) {
+  return (
+    <Page scene="logo" stage={props.stage}>
+      <Start />
+    </Page>
+  );
+}
+
 function Start() {
   return (
     <div class="bs-start">

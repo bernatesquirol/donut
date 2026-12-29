@@ -408,6 +408,7 @@ export function Live(props: {
       );
   }
 
+  /** Close the answers, if they still are open, and show what they say. */
   function showVotes(): void {
     update((c) =>
       c.ask
@@ -416,12 +417,21 @@ export function Live(props: {
             ask: {
               ...c.ask,
               phase: "votes",
+              endsAt: 0,
               votes: votesOf(c.ask, latest.current.answers),
             },
           }
         : c,
     );
   }
+
+  // An answer sent just before the close can get here after it: count it too.
+  useEffect(() => {
+    const shown = ref.current?.ask;
+    if (shown?.phase !== "votes") return;
+    // Fewer than shown: this page has just loaded and does not have them yet.
+    if (Object.keys(answers).length > (shown.votes?.total ?? 0)) showVotes();
+  }, [answers]);
 
   function openAsk(spec: AskSpec): void {
     const seconds = game?.askSeconds ?? ASK_SECONDS;
@@ -460,6 +470,15 @@ export function Live(props: {
       const w: Control["wildcards"] = [...c.wildcards];
       w[seat] = Math.max(0, Math.min(WILDCARDS, w[seat] + delta));
       return { ...c, wildcards: w };
+    });
+  }
+
+  /** The call happens outside of here: this only marks it. */
+  function togglePhoned(seat: number): void {
+    update((c) => {
+      const phoned: [boolean, boolean] = [...(c.phoned ?? [false, false])];
+      phoned[seat] = !phoned[seat];
+      return { ...c, phoned };
     });
   }
 
@@ -535,7 +554,7 @@ export function Live(props: {
         players={players}
         left={left}
         contestant={show.players[control.ask.seat] ?? ""}
-        onPhase={setPhase}
+        onReopen={() => setPhase("open")}
         onVotes={showVotes}
         scoreFailed={scoreFailed}
         onOverride={override}
@@ -636,6 +655,8 @@ export function Live(props: {
         photos={photos}
         wildcards={control.wildcards}
         onWildcards={changeWildcards}
+        phoned={control.phoned ?? [false, false]}
+        onPhoned={togglePhoned}
         onShow={props.onShow}
         intro={
           donut && (
@@ -778,6 +799,7 @@ export function Live(props: {
               show={show}
               control={control}
               open={open}
+              onPhoned={togglePhoned}
               onToggle={() => {
                 localStorage.setItem(OPEN_KEY, open ? "no" : "yes");
                 setOpen(!open);
@@ -959,7 +981,7 @@ function AskPanel(props: {
   scoreFailed: boolean;
   /** Seconds left to answer, null for no limit. */
   left: number | null;
-  onPhase: (phase: "open" | "closed") => void;
+  onReopen: () => void;
   /** Who asked the public. */
   contestant: string;
   onVotes: () => void;
@@ -999,18 +1021,15 @@ function AskPanel(props: {
         · {total} respostes · {right} bones
       </div>
       <div class="row">
-        {ask.phase === "open" && (
-          <button class="primary" onClick={() => props.onPhase("closed")}>
-            Tanca les respostes
-          </button>
+        {(ask.phase === "closed" || ask.phase === "votes") && (
+          <button onClick={props.onReopen}>Reobre</button>
         )}
-        {ask.phase === "closed" && (
-          <>
-            <button onClick={() => props.onPhase("open")}>Reobre</button>
-            <button class="primary" onClick={props.onVotes}>
-              Mostra què ha respost el públic
-            </button>
-          </>
+        {(ask.phase === "open" || ask.phase === "closed") && (
+          <button class="primary" onClick={props.onVotes}>
+            {ask.phase === "open"
+              ? "Tanca i mostra què ha respost el públic"
+              : "Mostra què ha respost el públic"}
+          </button>
         )}
         {ask.phase === "votes" && (
           <button onClick={props.onReveal}>

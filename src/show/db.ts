@@ -165,13 +165,15 @@ class FirebaseDb implements Db {
           ({ db, sdk }) =>
             new Promise<number>((resolve) => {
               const timer = setTimeout(() => resolve(0), 2000);
-              const stop = sdk.onValue(
+              // Once connected the SDK already knows, and calls back before
+              // `onValue` has returned: `onlyOnce` stops it either way.
+              sdk.onValue(
                 sdk.ref(db, ".info/serverTimeOffset"),
                 (snap) => {
                   clearTimeout(timer);
-                  stop();
                   resolve(Number(snap.val()) || 0);
                 },
+                { onlyOnce: true },
               );
             }),
         )

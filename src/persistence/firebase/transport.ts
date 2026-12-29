@@ -147,6 +147,9 @@ export class FirebaseTransport implements LiveTransport {
         (w) =>
           new Promise<number>((resolve) => {
             let settled = false;
+            // Once connected the SDK already knows, and calls back before
+            // `onValue` has returned: there is no `stop` to call yet.
+            let stop: (() => void) | null = null;
             const done = (value: number) => {
               if (settled) return;
               settled = true;
@@ -156,7 +159,7 @@ export class FirebaseTransport implements LiveTransport {
             };
 
             const timer = setTimeout(() => done(0), OFFSET_TIMEOUT_MS);
-            const stop = w.onValue(
+            stop = w.onValue(
               w.ref(w.db, ".info/serverTimeOffset"),
               (snap) => {
                 const value = Number(snap.val());
@@ -164,6 +167,7 @@ export class FirebaseTransport implements LiveTransport {
               },
               () => done(0),
             );
+            if (settled) stop();
           }),
       )
       .catch(() => 0);

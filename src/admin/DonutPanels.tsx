@@ -6,6 +6,8 @@ import type { SeatState } from "../game/match";
 import { renamePlayers } from "../show/parse";
 import type { Photos } from "../show/photos";
 import { WILDCARDS, type Show } from "../show/types";
+import { WildcardIcon } from "../ui/WildcardIcon";
+import { CallButton } from "./Scoreboard";
 import { useKeys, type AskSpec } from "./Controllers";
 import { Panel, type Desk } from "./Panels";
 import { donutConfig, letterOf, type Round } from "./round";
@@ -26,6 +28,8 @@ export function DonutPanels(props: {
   photos: Photos;
   wildcards: [number, number];
   onWildcards: (seat: number, delta: number) => void;
+  phoned: [boolean, boolean];
+  onPhoned: (seat: number) => void;
   onShow: (show: Show) => void;
   /** What the presenter reads before and after. */
   intro: ComponentChildren;
@@ -240,18 +244,28 @@ export function DonutPanels(props: {
                   return (
                     <button
                       key={i}
-                      class={spent ? "spent" : ""}
                       title={
                         spent
                           ? "Comodí gastat — clica per tornar-ne un"
                           : "Comodí del públic — clica per gastar-ne un"
                       }
                       onClick={() => props.onWildcards(s, spent ? -1 : 1)}
-                    />
+                    >
+                      <WildcardIcon kind="public" spent={spent} />
+                    </button>
                   );
                 })}
               </div>
               <b>{WILDCARDS - props.wildcards[s]}</b>
+            </div>
+            <div class="row">
+              <span class="muted">Comodí de la trucada</span>
+              <div class="wild-dashes">
+                <CallButton
+                  spent={props.phoned[s]}
+                  onClick={() => props.onPhoned(s)}
+                />
+              </div>
             </div>
             {round && (
               <button class="wide" onClick={() => goTo(s)}>

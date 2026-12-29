@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { AppConfig } from "../config";
 import { createBoard, type BoardHandle } from "../game/board";
 import { viewOfLive } from "../live/project";
@@ -19,6 +19,8 @@ export function DonutBoard(props: {
   /** Draw this and follow nothing: a preview. */
   still?: LiveMatch | null;
 }) {
+  /** Until there is a donut to draw the screen is empty; then it fades in. */
+  const [drawn, setDrawn] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const board = useRef<BoardHandle | null>(null);
   const swapped = useRef(props.swapped);
@@ -49,6 +51,7 @@ export function DonutBoard(props: {
         made.scene.setSpotlight(view.turn);
         made.scene.setState(view);
         made.scene.setClocks(view.seats.map((s) => s.remainingMs));
+        setDrawn(true);
         cleanup = () => {
           board.current = null;
           made.destroy();
@@ -70,6 +73,7 @@ export function DonutBoard(props: {
         // Before the state, so the first board drawn is already the right size.
         made.scene.setSpotlight(view.result ? null : view.turn);
         made.scene.setState(view);
+        setDrawn(true);
       });
       cleanup = () => {
         session.close();
@@ -81,9 +85,10 @@ export function DonutBoard(props: {
 
     return () => {
       disposed = true;
+      setDrawn(false);
       cleanup();
     };
   }, [props.room, JSON.stringify(props.still ?? null)]);
 
-  return <div class="bs-donut" ref={host} />;
+  return <div class={`bs-donut ${drawn ? "drawn" : ""}`} ref={host} />;
 }

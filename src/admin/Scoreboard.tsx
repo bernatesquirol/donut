@@ -13,6 +13,23 @@ import {
   type SongResult,
   type SpellingGame,
 } from "../show/types";
+import { WildcardIcon } from "../ui/WildcardIcon";
+
+/** Marks a contestant's phone call as made, or takes it back. */
+export function CallButton(props: { spent: boolean; onClick: () => void }) {
+  return (
+    <button
+      title={
+        props.spent
+          ? "Trucada gastada — clica per tornar-la"
+          : "Comodí de la trucada — clica quan la faci"
+      }
+      onClick={props.onClick}
+    >
+      <WildcardIcon kind="phone" spent={props.spent} />
+    </button>
+  );
+}
 
 type Set = <P extends GameProgress>(g: GameItem, fn: (p: P) => P) => void;
 
@@ -26,6 +43,7 @@ export function Totals(props: {
   /** Whether every question of every prova is listed below. */
   open: boolean;
   onToggle: () => void;
+  onPhoned: (seat: number) => void;
 }) {
   const { show, control, open } = props;
   const games = show.order
@@ -79,6 +97,19 @@ export function Totals(props: {
               ))}
             </tr>
           )}
+          <tr>
+            <th>Trucada</th>
+            {[0, 1].map((s) => (
+              <td key={s}>
+                <div class="wild-dashes">
+                  <CallButton
+                    spent={!!control.phoned?.[s]}
+                    onClick={() => props.onPhoned(s)}
+                  />
+                </div>
+              </td>
+            ))}
+          </tr>
         </tbody>
       </table>
       <button class="sm" onClick={props.onToggle}>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Match } from "../game/match";
-import { redactionForAudience, viewOf } from "../game/view";
+import { viewOf } from "../game/view";
 import { liveOf } from "../live/project";
 import { link } from "../router";
 import { PREVIEW_READY, type PreviewScene } from "../screen/preview";
@@ -23,7 +23,7 @@ import {
   type Show,
   type Stage,
 } from "../show/types";
-import { donutConfig } from "./round";
+import { donutConfig, donutRedaction } from "./round";
 
 const SHAPES: { label: string; w: number; h: number }[] = [
   { label: "16:9 · tele, projector", w: 1920, h: 1080 },
@@ -114,8 +114,9 @@ export function ScreenSetup(props: {
             Pantalla senzilla
           </label>
           <p class="muted">
-            Només la portada, la prova, el temps i els punts dels concursants.
-            Canvia per al Donut i quan es juga el comodí del públic.
+            Només la portada, la prova, el temps, i els punts i els comodins
+            dels concursants. Canvia per al Donut i quan es juga el comodí del
+            públic.
           </p>
           <h2>Marges</h2>
           <Slider
@@ -518,7 +519,7 @@ function boardOf(show: Show, game: DonutGame) {
     { ...match.snapshot, running: true },
     doc,
     config,
-    redactionForAudience(config),
+    donutRedaction(config),
   );
   return liveOf(
     view,

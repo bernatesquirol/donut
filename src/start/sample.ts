@@ -28,7 +28,8 @@ export function sampleShow(): Show {
     createdAt: now,
     updatedAt: now,
     players,
-    settings: defaultSettings(),
+    // The whole screen: the trial is for seeing what every game has.
+    settings: { ...defaultSettings(), lightScreen: false },
     order: [
       {
         type: "spelling",

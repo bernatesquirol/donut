@@ -89,13 +89,17 @@ export class QuestionPanel extends Container {
     this.labelText.visible = heading.length > 0;
     this.labelText.style.fill = view.active ? theme.accent : theme.textDim;
 
-    this.promptText.text = view.prompt;
+    // With no clue to show, how the answer starts is the headline in a room.
+    const alone =
+      (this.room || this.poster) && !view.clue && !view.notice && !view.answer;
+    this.promptText.text = alone ? "" : view.prompt;
     this.promptText.style.fill = view.active ? theme.accent : theme.textDim;
 
     // A notice stands in for the clue rather than sitting next to it: "no
     // clues written yet" is the answer to "what does it say", not an aside.
-    this.clueText.text = view.clue || view.notice;
-    this.clueText.style.fill = view.clue ? theme.textBright : theme.textDim;
+    this.clueText.text = alone ? view.prompt : view.clue || view.notice;
+    this.clueText.style.fill =
+      alone || view.clue ? theme.textBright : theme.textDim;
 
     this.answerText.text = view.answer;
     this.answerText.visible = view.answer.length > 0;

@@ -224,6 +224,7 @@ export function stageOf(show: Show, control: Control, rev: number): Stage {
       name,
       total: t[i],
       wildcardsUsed: control.wildcards[i] ?? 0,
+      phoned: control.phoned?.[i] ?? false,
     })),
     game,
     breakLabel:

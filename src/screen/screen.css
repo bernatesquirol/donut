@@ -42,6 +42,28 @@
   grid-template-areas: "main side" "foot side";
 }
 
+/* From one screen to another: see transition.ts. The logo and the name glide
+   to their new place instead of fading, when both screens have them. */
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 0.7s;
+  animation-timing-function: ease-in-out;
+}
+.bs-start img {
+  view-transition-name: start-logo;
+}
+.bs-start-name {
+  view-transition-name: start-name;
+}
+::view-transition-old(start-logo),
+::view-transition-new(start-logo),
+::view-transition-old(start-name),
+::view-transition-new(start-name) {
+  height: 100%;
+  object-fit: contain;
+}
+
 /* The start and the entrance: the station's logo, which is white. */
 .bs-page:is(.scene-logo, .scene-lobby) {
   background: #000;
@@ -377,25 +399,23 @@
 }
 .bs-wild {
   display: flex;
-  gap: calc(1 * var(--u));
-  margin-top: calc(1 * var(--u));
+  gap: calc(0.9 * var(--u));
+  margin-top: calc(0.6 * var(--u));
 }
-.bs-wild i {
+.bs-wild svg {
+  flex: none;
   width: calc(4 * var(--u));
-  height: calc(0.8 * var(--u));
-  background: var(--spare);
+  height: calc(4 * var(--u));
 }
-/* Spent: red, and only a trace of the dash that was there. */
-.bs-wild i.spent {
-  height: calc(0.3 * var(--u));
-  margin-top: calc(0.25 * var(--u));
-  background: var(--spent);
+/* The call is another kind of wildcard: a little apart. */
+.bs-wild svg:last-child {
+  margin-left: calc(1 * var(--u));
 }
-.bs-player.on .bs-wild i:not(.spent) {
-  background: var(--lilac);
+.bs-wild .wild-cross {
+  stroke: var(--spent);
 }
-.bs-player.on .bs-wild i.spent {
-  background: #e2323f;
+.bs-player.on .wild-cross {
+  stroke: #e2323f;
 }
 .bs-ptotal {
   font-size: calc(5 * var(--u));
@@ -437,6 +457,11 @@
 .bs-donut {
   flex: 1;
   min-height: 0;
+  opacity: 0;
+}
+.bs-donut.drawn {
+  opacity: 1;
+  transition: opacity 0.7s ease;
 }
 .bs-donut canvas {
   display: block;
