@@ -114,6 +114,7 @@ export function resultOf(
  */
 export function scoringWrites(
   show: Show,
+  code: string,
   ask: PublicAsk,
   answers: Record<string, Answer>,
   players: Record<string, Player>,
@@ -123,12 +124,12 @@ export function scoringWrites(
   for (const [pid, a] of Object.entries(answers ?? {})) {
     const v = verdict(ask, a);
     const points = v.correct ? per + (v.artist ? per : 0) : 0;
-    writes[`${paths.answer(show.id, ask.id, pid)}/correct`] = v.correct;
-    writes[`${paths.answer(show.id, ask.id, pid)}/points`] = points;
+    writes[`${paths.answer(code, ask.id, pid)}/correct`] = v.correct;
+    writes[`${paths.answer(code, ask.id, pid)}/points`] = points;
     const player = players?.[pid];
     const delta = points - (a.points ?? 0);
     if (delta && player) {
-      writes[`${paths.player(show.id, pid)}/points`] =
+      writes[`${paths.player(code, pid)}/points`] =
         (player.points ?? 0) + delta;
     }
   }

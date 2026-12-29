@@ -69,7 +69,7 @@ open it.
 
 ## A whole show
 
-The programme is more than the donut: four games, ad breaks, five public
+The programme is more than the donut: four games, ad breaks, three public
 wildcards per contestant and a points table, read off a script. The three routes above
 it all are built around that script.
 
@@ -79,11 +79,8 @@ recognises the headings — `PICALLETRES`, `ENDEVINA LA CANÇÓ` (with its
 `7 segons` / `3 segon` / `1 segon` phases), `QUI HO HA DIT?`, `DONUT 1` /
 `DONUT 2`, `PUBLICITAT - …` — whatever is written around
 them. Pasting from Word keeps bold, which is how the script marks the right
-name of each quote. Check what was understood, fix anything in the tables,
-give each song its sound: a YouTube link with the second to start from, saved
-with the session, or a file, which stays in this browser's IndexedDB and wins
-over the link. Only the admin's machine plays sound, for the song's seconds and
-no more. The session saves itself to Firebase a second after the
+name of each quote. Check what was understood, and fix anything in the tables.
+Songs have no sound here: somebody plays them. The session saves itself to Firebase a second after the
 last change, and keeps unsaved changes in the browser until it has.
 
 The presenter's own text becomes blocks that introduce or conclude each prova;
@@ -94,24 +91,55 @@ clue or a letter on the board itself. Those editors are drawn from a
 JSON Schema per prova in [`src/show/schema.ts`](src/show/schema.ts): to give a
 question a new field, add it there and to its type in `src/show/types.ts`.
 
-**Running it (`/admin` → Directe).** _Obrir aquesta sessió a les pantalles_
-points `donut-live/current` at the session, and every `/screen` and `/join`
-that is connected follows — one link per role, never one per episode. The
-admin moves the big screen through the running order, rules each question,
-marks wildcards, and corrects scores by hand. The donut runs the real console
-inside the admin page, keyboard and all. The admin's state is saved as it
-changes, so a reloaded tab carries on.
+Each contestant can have a photo. It is made small in the browser and kept in
+`donut-live/photos/<show>`, apart from the session, and shows on the big screen.
 
-**Clocks and sounds.** Each prova but the donut, which has its own, gives the
-contestants some seconds (0 for no limit). `T` starts the clock once the
-question is read, pauses it and carries on; a song starts it at the bell. A
+**Fitting the big screen (`/admin` → Pantalla).** Margins, one by one or all at
+once, and the size of the texts, saved with the session. The previews are the
+real `/screen` at the size of each kind of projector, for every scene of the
+session. If the session is open, the real screen changes at the same time and
+shows a dotted line where the margins end. _Pantalla senzilla_ keeps it on the
+logo, the prova, the running time and the contestants with their points;
+only the donut and a question to the public change it, so the winners are not shown.
+
+**Running it (`/admin` → Directe).** The switch at the top of the admin, _Obre-la_, points
+`donut-live/current` at the session, and every `/screen` and `/join` that is
+connected follows — one link per role, never one per episode. It is one
+document: the whole programme from the logo to the last winner, every question
+with its answer, and the controls opened under the one that is on the big
+screen. `↓` goes all the way down it (in the donut it moves along the letters:
+use the button under it), a click on any question puts that one on, and `✓` `✕`
+rule any of them. The points are in a small box over the list of the programme. _Mou els requadres_ lets you drag the panels; that browser
+remembers where. The admin's state, the donut's round included, is saved as it
+changes, so a reloaded tab carries on, with the clock stopped.
+
+**The code.** Every run of a session has its own four-letter code, and the
+public's names, answers and points are kept under it. _Reinicia la partida_
+makes a new one: every phone is asked for it and starts with no name and no
+points. Only one session is alive at a time: creating one (_+ Nova sessió_) or
+starting one opens it and takes the code away from every other, so all their
+phones and admin windows are out of them. The QR carries the code; whoever types the address is asked for it.
+
+The same switch closes the session to the public, at any moment: the phones are
+out, there is no QR and no public wildcard, and the game goes on with the
+contestants' points as they were. Opening it again gives it a new code.
+
+**The big screen** starts at the entrance: the station's logo and "El Donut" on
+black, with the QR and the public's table in a strip on the right while the
+session is open. After it the QR is gone for the whole show; the table comes
+back while a question is put to the public.
+Its light/dark button shows when the pointer is on its corner.
+
+**Clocks and sounds.** Picalletres and Qui ho ha dit? give the
+contestants some seconds (0 for no limit). `P` starts the clock once the
+question is read, pauses it and carries on; songs have none. A
 wildcard pauses it and a ruling ends it, but running out rules nothing: that is
 the admin's. Right, wrong, ten seconds left and time up each have a sound,
 built in until the preparation gives it a file or a YouTube link.
 
-**The public.** People scan the QR, type a name (it pops up on the big screen),
+**The public.** People scan the QR or type the code, then a name (it pops up on the big screen),
 and wait. When a contestant spends the public wildcard — or the donut's clock is
-stopped to ask the room — the question appears on every phone: a Catalan
+stopped to ask the room, which spends none — the question appears on every phone: a Catalan
 on-screen keyboard for spelling and the donut (the phone's own keyboard, with
 its dictionary, never opens), two text boxes for a song, two buttons for a
 quote. A countdown runs on every screen, for the seconds each prova gives the
@@ -139,21 +167,26 @@ limit nobody reaches); a checkbox in the preparation restores the classic rule.
 Everything the host does mid-round is a key, because the clock is running
 while they do it. Press `H` in the game for this list on screen.
 
-| Key         | What it does                                         |
-| ----------- | ---------------------------------------------------- |
-| `SPACE`     | start or pause the clock                             |
-| `ENTER`     | right — scores, and the clock keeps running          |
-| `BACKSPACE` | wrong — scores, stops the clock, hands over          |
-| `P`         | pass — hands over, and the letter comes back later   |
-| `TAB`       | change contestant, pausing the clock                 |
-| `←` `→`     | move to another letter without ruling this one       |
-| `Z`         | undo — including a hand-over or a clock that ran out |
-| `O`         | reopen this letter, as if it had never been asked    |
-| `1` `2`     | add / take 10s on the left contestant's clock        |
-| `0` `9`     | add / take 10s on the right contestant's clock       |
-| `A`         | show or hide the answer                              |
-| `M`         | mute or unmute the cues                              |
-| `R`         | restart the round — asks first                       |
+| Key               | What it does                                         |
+| ----------------- | ---------------------------------------------------- |
+| `C` `←` `ENTER`   | right — scores, and the clock keeps running          |
+| `X` `→` `BACKSP.` | wrong — in a show the turn goes on; see below        |
+| `SPACE`           | canvidemot — hands over, the letter comes back later |
+| `P`               | start or pause the clock                             |
+| `TAB`             | change contestant, pausing the clock                 |
+| `↓` `↑`           | next or previous letter, without ruling this one     |
+| `Z`               | undo — including a hand-over or a clock that ran out |
+| `O`               | reopen this letter, as if it had never been asked    |
+| `1` `2`           | add / take 10s on the left contestant's clock        |
+| `9` `0`           | take / add 10s on the right contestant's clock       |
+| `A`               | show or hide the answer                              |
+| `M`               | mute or unmute the cues                              |
+| `R`               | restart the round — asks first                       |
+
+Directe has the same keys, plus `K` to ask the public. They act on whatever is
+on the big screen: in the other proves `C` and `X` rule the answer, `SPACE`
+goes on to the next question and `P` runs the contestant's clock. The panel
+_Tecles_ lists the ones that work at each moment.
 
 `Z` covers everything, so a mis-key under time pressure is always
 recoverable — including the clock hitting zero, which is snapshotted like any
@@ -236,7 +269,8 @@ for the letter on the table and no field for an answer.
 Stopping the clock hides the clue on the contestants' screens and on `/view`
 — `game.hideCluePaused`, on by default — so a pause is not free thinking
 time. The letter stays on show, because the donut is already pointing at it;
-it is the clue that goes. `?game.hideCluePaused=off` leaves it up.
+it is the clue that goes. `?game.hideCluePaused=off` leaves it up. A session run
+from the admin always leaves it up on the big screen.
 
 The console is exempt. Stopping the clock is what a host does in order to
 adjudicate a disputed answer, or to take a breath before reading the next one
@@ -458,8 +492,8 @@ you can tune a build you already deployed:
 /donut?game.timeLimit=30&game.strikes=2&game.showAnswer=off&game.volume=0
 ```
 
-`theme` says whether each site starts light or dark: the public's phones
-(`join`) dark, everything else light. Every site has a sun or moon button
+`theme` says whether each site starts light or dark: the big screen
+(on black), the public's phones (`join`) and the admin dark, everything else light. Every site has a sun or moon button
 to switch, and that browser remembers it; `?theme.join=light` in a link beats
 both.
 

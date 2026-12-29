@@ -99,6 +99,21 @@ export interface MatchOptions {
   now?: () => number;
 }
 
+/** A round to carry on with later. By entry, so that edits do not shift it. */
+export interface SavedRound {
+  turn: number;
+  /** The clock both started from. */
+  limitMs: number;
+  seats: {
+    /** The letter on the table. */
+    entry: string;
+    remainingMs: number;
+    strikes: number;
+    /** Only the letters that are no longer open. */
+    rulings: Record<string, Ruling>;
+  }[];
+}
+
 /** Undo depth. A round is a few hundred keystrokes at most. */
 const HISTORY_LIMIT = 300;
 
@@ -430,6 +445,61 @@ export class Match {
     this.reset();
   }
 
+  /** What `load` needs to carry on from here. */
+  save(): SavedRound {
+    this.syncClock();
+    return {
+      turn: this.state.turn,
+      limitMs: this.opts.timeLimit * 1000,
+      seats: this.state.seats.map((seat) => ({
+        entry: seat.entries[seat.index]?.id ?? "",
+        remainingMs: Math.round(seat.remainingMs),
+        strikes: seat.strikes,
+        rulings: Object.fromEntries(
+          seat.entries
+            .map((e, i) => [e.id, seat.rulings[i]] as const)
+            .filter(([, ruling]) => ruling !== "open"),
+        ),
+      })),
+    };
+  }
+
+  /**
+   * Take up a saved round, on a document that may have been edited since. A
+   * clock whose length has changed gains or loses the difference. Undo starts
+   * again from here.
+   */
+  load(doc: GameDoc, opts: MatchOptions, saved: SavedRound | null): void {
+    const running = this.state.running;
+    this.doc = doc;
+    this.opts = opts;
+    this.history = [];
+    const state = initialState(doc, opts);
+    if (saved) {
+      const extra = opts.timeLimit * 1000 - saved.limitMs;
+      state.seats.forEach((seat, i) => {
+        const was = saved.seats[i];
+        if (!was) return;
+        seat.rulings = seat.entries.map((e) => was.rulings?.[e.id] ?? "open");
+        seat.correct = seat.rulings.filter((r) => r === "correct").length;
+        seat.wrong = seat.rulings.filter((r) => r === "wrong").length;
+        seat.strikes = was.strikes;
+        seat.remainingMs =
+          was.remainingMs > 0 ? Math.max(0, was.remainingMs + extra) : 0;
+        const at = seat.entries.findIndex((e) => e.id === was.entry);
+        seat.index = askable(seat, at) ? at : findAskable(seat, at, 1);
+        retire(seat);
+      });
+      state.turn = Math.min(saved.turn, state.seats.length - 1);
+    }
+    this.state = state;
+    this.settle(true);
+    state.running = running && !state.result && !this.seat.done;
+    this.anchor();
+    this.lastTickSecond = -1;
+    this.changed();
+  }
+
   // --- internals --------------------------------------------------------
 
   private now(): number {
@@ -485,7 +555,7 @@ export class Match {
   }
 
   /** Decide whether the round is over, and who took it. */
-  private settle(): void {
+  private settle(quiet = false): void {
     const s = this.state;
     if (s.result) return;
 
@@ -500,7 +570,7 @@ export class Match {
         winner: full,
         reason: `${s.seats[full].player} ha completat el donut`,
       };
-      this.onEvent("over");
+      if (!quiet) this.onEvent("over");
       return;
     }
 
@@ -519,7 +589,7 @@ export class Match {
             reason: `${leaders[0].seat.player} guanya amb ${best}`,
           }
         : { winner: null, reason: `Empat a ${best}` };
-    this.onEvent("over");
+    if (!quiet) this.onEvent("over");
   }
 
   private push(): void {

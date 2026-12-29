@@ -70,7 +70,7 @@ export const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 export const SEATS = 2;
 
 /** Seconds per contestant for a document that does not say. */
-export const DEFAULT_TIME_LIMIT = 150;
+export const DEFAULT_TIME_LIMIT = 240;
 
 /** Short, URL-safe, collision-resistant enough for hand-authored documents. */
 function shortId(prefix: string): string {
@@ -157,6 +157,17 @@ export function prompt(entry: Entry): string {
   return entry.contains
     ? `Conté la ${entry.letter}`
     : `Comença per ${entry.letter}`;
+}
+
+/**
+ * The clue as it is read out: when the letter is inside the answer, that comes
+ * first — unless whoever wrote the clue already said so.
+ */
+export function spokenClue(entry: Entry): string {
+  const clue = entry.clue.trim();
+  return entry.contains && !/^\W*cont[eé]/i.test(clue)
+    ? `${prompt(entry)}. ${clue}`
+    : clue;
 }
 
 function normaliseLetter(raw: unknown): string {

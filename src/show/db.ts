@@ -38,13 +38,19 @@ export const paths = {
   shows: () => `donut-shows`,
   /** Which show is open: everybody who connects follows this. */
   current: () => `donut-live/current`,
+  controls: () => `donut-live/control`,
   control: (id: string) => `donut-live/control/${id}`,
   stage: (id: string) => `donut-live/stage/${id}`,
-  players: (id: string) => `donut-live/players/${id}`,
-  player: (id: string, pid: string) => `donut-live/players/${id}/${pid}`,
-  answers: (id: string, ask: string) => `donut-live/answers/${id}/${ask}`,
-  answer: (id: string, ask: string, pid: string) =>
-    `donut-live/answers/${id}/${ask}/${pid}`,
+  /** The contestants' photos, apart from the show: they are heavy. */
+  photos: (id: string) => `donut-live/photos/${id}`,
+  /** Codes already used, so that no two runs share one. */
+  code: (code: string) => `donut-live/codes/${code}`,
+  // The public's, by the code of the run: see Control.
+  players: (code: string) => `donut-live/players/${code}`,
+  player: (code: string, pid: string) => `donut-live/players/${code}/${pid}`,
+  answers: (code: string, ask: string) => `donut-live/answers/${code}/${ask}`,
+  answer: (code: string, ask: string, pid: string) =>
+    `donut-live/answers/${code}/${ask}/${pid}`,
 };
 
 export interface Current {

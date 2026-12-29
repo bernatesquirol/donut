@@ -34,6 +34,8 @@ export class QuestionPanel extends Container {
 
   /** For a room: no box, big letters, from the left. */
   private poster = false;
+  /** For a room too, but in its box: the clue takes all it can. */
+  private room = false;
 
   private view: QuestionView | null = null;
   /**
@@ -110,6 +112,12 @@ export class QuestionPanel extends Container {
     return this.poster;
   }
 
+  setRoom(room: boolean): void {
+    if (room === this.room) return;
+    this.room = room;
+    this.dirty = true;
+  }
+
   setPoster(poster: boolean): void {
     if (poster === this.poster) return;
     this.poster = poster;
@@ -119,7 +127,7 @@ export class QuestionPanel extends Container {
       t.style.align = poster ? "left" : "center";
     }
     this.labelText.style.fontFamily = poster ? fonts.slab : fonts.ui;
-    this.labelText.style.fontWeight = poster ? "400" : "700";
+    this.labelText.style.fontWeight = "700";
   }
 
   /**
@@ -204,7 +212,9 @@ export class QuestionPanel extends Container {
       inner,
       band,
       11,
-      fit(height * 0.24, width * 0.08, 13, 34 * big),
+      this.room && !this.poster
+        ? fit(height * 0.4, width * 0.08, 13, 75)
+        : fit(height * 0.24, width * 0.08, 13, 34 * big),
     );
     this.clueText.position.set(centre, head + band / 2);
   }

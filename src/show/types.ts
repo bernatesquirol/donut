@@ -1,4 +1,5 @@
 import type { GameDoc } from "../doc/types";
+import type { SavedRound } from "../game/match";
 
 /**
  * A *show* is one episode of the programme: two contestants, a running order
@@ -36,11 +37,37 @@ export interface ShowSettings {
    * drawn: seats, scores and the admin stay as they are.
    */
   swapSides?: boolean;
+  /**
+   * The big screen stays on the logo, the prova, the time and the contestants,
+   * and only the donut and a question to the public change it.
+   */
+  lightScreen?: boolean;
   /** Points a member of the public gets for each correct answer. */
   publicPoints: number;
+  /** How the big screen is fitted to the room's. */
+  screen?: ScreenFit;
   /** The session's own sounds; the built-in ones where there is none. */
   cues?: Partial<Record<CueId, CueSound>>;
 }
+
+/** What is left free around the big screen, and how big its texts are. */
+export interface ScreenFit {
+  /** Per cent of the screen's height, or of its width for the sides. */
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+  /** 1 is the normal size. */
+  text: number;
+}
+
+export const NO_MARGINS: ScreenFit = {
+  top: 0,
+  right: 0,
+  bottom: 0,
+  left: 0,
+  text: 1,
+};
 
 export type CueId = "correct" | "wrong" | "warning" | "timeup";
 
@@ -85,7 +112,7 @@ interface GameBase {
 }
 
 export const ASK_SECONDS = 30;
-export const TURN_SECONDS = { spelling: 30, song: 10, quote: 20 };
+export const TURN_SECONDS = { spelling: 30, quote: 20 };
 
 export interface TextBlock {
   id: string;
@@ -109,12 +136,12 @@ export interface SpellingItem {
   seat: number;
 }
 
-/** Endevina la cançó: a few seconds of a song, buzzer, title and artist. */
+/** Endevina la cançó: somebody plays a few seconds of a song; title and artist. */
 export interface SongGame extends GameBase {
   type: "song";
   /** For the title. */
   points: number;
-  /** Extra, and only together with the title. */
+  /** For the artist, with the title or without. */
   artistPoints: number;
   items: SongItem[];
 }
@@ -172,7 +199,10 @@ export interface DonutGame extends GameBase {
 export type Seat = 0 | 1;
 
 /** How many times each contestant can ask the public. */
-export const WILDCARDS = 5;
+export const WILDCARDS = 3;
+
+/** Seconds on each donut clock, unless the session says otherwise. */
+export const DONUT_SECONDS = 240;
 
 export const GAME_LABEL: Record<GameKind, string> = {
   spelling: "Picalletres",
@@ -189,6 +219,14 @@ export const GAME_LABEL: Record<GameKind, string> = {
  */
 export interface Control {
   showId: string;
+  /**
+   * What the public types to get in, new every time the session starts. Who
+   * joined and what they answered is kept under it, so a restart begins with
+   * nobody. Empty while the session is closed to the public.
+   */
+  code: string;
+  /** When this game started from zero: tells it from the one before. */
+  startedAt?: number;
   /** What the big screen is showing. */
   scene: SceneKind;
   /** Index into `show.order` while `scene` is "game" or "break". */
@@ -222,7 +260,7 @@ export interface TurnClock {
 }
 
 export type SceneKind =
-  "lobby" | "game" | "break" | "scores" | "winner" | "publicWinner";
+  "logo" | "lobby" | "game" | "break" | "scores" | "winner" | "publicWinner";
 
 export type GameProgress =
   SpellingProgress | SongProgress | QuoteProgress | DonutProgress;
@@ -244,21 +282,14 @@ export interface SongProgress {
   index: number;
   /** The questions the per-question arrays below refer to, in order. */
   ids?: string[];
-  /** Who rang the bell for the song on the table, -1 nobody yet. */
-  buzzed: number;
-  /** Seats that already failed this song, so the rebound goes to the other. */
-  failed: number[];
   results: (SongResult | null)[];
   revealed: boolean;
-  /** The clip is playing — for the equaliser on the big screen. */
-  playing: boolean;
 }
 
+/** What each contestant got right, per seat. */
 export interface SongResult {
-  /** Who scored, or -1 for nobody. */
-  seat: number;
-  title: boolean;
-  artist: boolean;
+  title: [boolean, boolean];
+  artist: [boolean, boolean];
 }
 
 export interface QuoteProgress {
@@ -277,6 +308,8 @@ export interface DonutProgress {
   correct: [number, number];
   /** The donut room, so the big screen can follow the board. */
   room: string;
+  /** The round itself, to carry on after a reload or another prova. */
+  round?: SavedRound | null;
 }
 
 /**
@@ -342,11 +375,18 @@ export interface AskExpected {
 export interface Stage {
   rev: number;
   showId: string;
+  /** See Control. Not a secret: it is on the big screen to be typed in. */
+  code: string;
   title: string;
   scene: SceneKind;
   players: StagePlayer[];
   /** Draw the second contestant first. */
   swapSides?: boolean;
+  /** See ShowSettings.lightScreen. */
+  light?: boolean;
+  fit?: ScreenFit;
+  /** Draw where the margins end, while the admin adjusts them. */
+  guide?: boolean;
   /** The game on stage, or null. */
   game: StageGame | null;
   breakLabel: string;
@@ -371,14 +411,11 @@ export interface StageGame {
   title: string;
   /** "PARAULA 3 DE 10", "FASE 2 · 3 SEGONS · CANÇÓ 2 DE 4". */
   heading: string;
-  /** Seat answering, -1 for the buzzer or nobody. */
+  /** Seat answering, -1 for both or nobody. */
   seat: number;
   /** Definition or quote. Empty for songs. */
   text: string;
   options: string[];
-  playing: boolean;
-  /** Who rang the bell, -1 none. */
-  buzzed: number;
   /** Per seat, a mark per question that seat has had. */
   marks: [Mark[], Mark[]];
   reveal: StageReveal | null;
@@ -400,6 +437,8 @@ export interface StageReveal {
   /** Quote: which option is right, and which they chose. */
   correct: number;
   chosen: number;
+  /** Song: who got what, "Maria: títol + artista". */
+  who?: string[];
 }
 
 export interface StageAsk {
@@ -476,12 +515,19 @@ export function gamesOf(show: Show): GameItem[] {
 }
 
 export function defaultSettings(): ShowSettings {
-  return { donutWrongHandsOver: false, donutSeconds: 180, publicPoints: 1 };
+  return {
+    donutWrongHandsOver: false,
+    donutSeconds: DONUT_SECONDS,
+    publicPoints: 1,
+    screen: NO_MARGINS,
+  };
 }
 
-export function newControl(show: Show): Control {
+export function newControl(show: Show, code = ""): Control {
   return {
     showId: show.id,
+    code,
+    startedAt: Date.now(),
     scene: "lobby",
     step: 0,
     progress: {},
@@ -522,9 +568,7 @@ export function progressOf(control: Control, game: GameItem): GameProgress {
       ids: a.ids,
       index: a.index,
       results: a.pick(existing.results, null),
-      ...(a.lost
-        ? { buzzed: -1, failed: [], revealed: false, playing: false }
-        : {}),
+      ...(a.lost ? { revealed: false } : {}),
     };
   }
   if (existing?.type === "quote" && game.type === "quote") {
@@ -553,11 +597,8 @@ export function progressOf(control: Control, game: GameItem): GameProgress {
         type: "song",
         index: 0,
         ids: game.items.map((it) => it.id),
-        buzzed: -1,
-        failed: [],
         results: game.items.map(() => null),
         revealed: false,
-        playing: false,
       };
     case "quote":
       return {

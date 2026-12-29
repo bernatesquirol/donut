@@ -1,3 +1,10 @@
+/* The programme's typeface is for the game, the big screen and the phones. The
+   pages one works in — the start page, the admin, the creator — are for
+   reading, in a plain one. `html` so that it wins whichever loads first. */
+html:root {
+  --sans: Archivo, system-ui, sans-serif;
+}
+
 /**
  * Styles for the DOM screens — the creator and the published view. The
  * colours are the variables in public/style.css; the pixi side has its own

@@ -1,15 +1,13 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { deleteClip, hasClips, matchFiles, saveClip } from "../show/audio";
+import { deleteClip, hasClips, saveClip } from "../show/audio";
 import { linkOf, SongPlayer, soundOf } from "../show/song";
 import type { SongItem } from "../show/types";
 
-/** The songs' audio, which lives in this browser and not in the show. */
+/** The audio of the show's own sounds, which lives in this browser and not in the show. */
 export function SongClips(props: {
   showId: string;
   songs: SongItem[];
-  /** Many files at once, matched by title. */
-  bulk?: boolean;
   children: (cell: (song: SongItem) => ComponentChildren) => ComponentChildren;
 }) {
   const { songs, showId } = props;
@@ -62,19 +60,6 @@ export function SongClips(props: {
     sp.load(sound);
   }
 
-  async function dropAll(files: FileList | null): Promise<void> {
-    if (!files?.length) return;
-    const matched = matchFiles([...files], songs);
-    for (const { song, file } of matched) await saveClip(showId, song.id, file);
-    const missed = files.length - matched.length;
-    if (missed > 0) {
-      alert(
-        `${matched.length} fitxers assignats pel nom. ${missed} no coincideixen amb cap títol: assigna'ls a mà.`,
-      );
-    }
-    await refresh();
-  }
-
   async function one(songId: string, file: File | undefined): Promise<void> {
     if (!file) return;
     await saveClip(showId, songId, file);
@@ -88,19 +73,6 @@ export function SongClips(props: {
 
   return (
     <div>
-      {props.bulk && (
-        <div class="row">
-          <label class="file-button">
-            Carrega els àudios (tots alhora)
-            <input
-              type="file"
-              accept="audio/*"
-              multiple
-              onChange={(e) => void dropAll(e.currentTarget.files)}
-            />
-          </label>
-        </div>
-      )}
       <p class="muted">
         Només sona l'ordinador de l'admin. Els enllaços de YouTube es desen amb
         la sessió; els fitxers es queden en aquest navegador i, si canvies

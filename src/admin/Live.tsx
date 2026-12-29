@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
   groupAnswers,
@@ -10,20 +11,29 @@ import {
 import { useCountdown } from "../show/countdown";
 import { WARN_AT } from "../show/cues";
 import { paths, type Db } from "../show/db";
-import { gamePoints, stageOf, totals } from "../show/stage";
+import { usePhotos } from "../show/photos";
+import { stageOf } from "../show/stage";
 import { listNames, pointsLabel } from "../show/words";
-import { loadControl, publishStage, saveControl } from "../show/store";
+import {
+  followControl,
+  loadControl,
+  newCode,
+  publishStage,
+  saveControl,
+} from "../show/store";
 import { newRuling, turnKey, turnOf, turnSecondsOf } from "../show/turn";
 import {
   ASK_SECONDS,
-  GAME_LABEL,
   isGame,
   newControl,
   progressOf,
   WILDCARDS,
   type Answer,
   type Control,
+  type DonutGame,
+  type DonutProgress,
   type GameItem,
+  type GameKind,
   type GameProgress,
   type Player,
   type SceneKind,
@@ -31,8 +41,6 @@ import {
   type TurnClock,
 } from "../show/types";
 import {
-  DonutControl,
-  DonutKeys,
   QuoteControl,
   SongControl,
   SpellingControl,
@@ -40,11 +48,29 @@ import {
   type AskSpec,
 } from "./Controllers";
 import { useCues } from "./CueSounds";
+import { DonutPanels, donutKeys } from "./DonutPanels";
+import { Panel, useDesk } from "./Panels";
+import {
+  isAt,
+  Line,
+  LineKeys,
+  Prova,
+  stopsOf,
+  useFollow,
+  type Stop,
+} from "./Programme";
+import { useRound } from "./round";
+import { SongButtons, Totals, type Asked } from "./Scoreboard";
 import { ReadOut } from "./TextBlocks";
 
+/** Whether every question is listed, or only the one that is on. */
+const OPEN_KEY = "donut.live.scoreDetail";
+
 /**
- * The show, running. Left: where we are. Middle: the game on stage. Right:
- * the contestants' scores and wildcards, and the public.
+ * The show, running, as one document: the programme from the entrance to the last
+ * winner, every question in its place, and the controls opened where it is.
+ * One key goes all the way down it. The points are at the side, over the
+ * programme, and the boxes can be moved.
  *
  * Every action goes through `update`, which saves the control (so a reloaded
  * tab carries on) and publishes the stage the big screen and the phones read.
@@ -52,8 +78,11 @@ import { ReadOut } from "./TextBlocks";
 export function Live(props: {
   db: Db;
   show: Show;
+  onShow: (show: Show) => void;
+  /** The screens are following this session, open to the public or not. */
   isOpen: boolean;
-  onOpen: () => void;
+  /** Inside the start page: only the game that is on. */
+  framed: boolean;
 }) {
   const { db, show } = props;
   const [control, setControl] = useState<Control | null>(null);
@@ -80,32 +109,48 @@ export function Live(props: {
     };
   }, [show.id]);
 
+  // Closed, or started again, from another window: that run is over here too.
+  // Carrying on with it would bring its code back.
+  useEffect(
+    () =>
+      followControl(db, show.id, (saved) => {
+        const mine = ref.current;
+        if (!mine || mine.code === (saved?.code ?? "")) return;
+        const next = saved ?? newControl(show);
+        ref.current = next;
+        setControl(next);
+      }),
+    [show.id],
+  );
+
   // An edited show (renamed contestant, fixed answer) goes straight to the stage.
   useEffect(() => {
     if (ref.current)
       void publishStage(db, stageOf(show, ref.current, ++rev.current));
   }, [show]);
 
-  useEffect(
-    () =>
-      db.on<Record<string, Player>>(paths.players(show.id), (v) => {
-        latest.current.players = v ?? {};
-        setPlayers(v ?? {});
-      }),
-    [show.id],
-  );
+  const code = control?.code ?? "";
+  useEffect(() => {
+    latest.current.players = {};
+    setPlayers({});
+    if (!code) return;
+    return db.on<Record<string, Player>>(paths.players(code), (v) => {
+      latest.current.players = v ?? {};
+      setPlayers(v ?? {});
+    });
+  }, [code]);
 
   const askId = control?.ask?.id ?? "";
   useEffect(() => {
     latest.current.answers = {};
     setAnswers({});
     setScoreFailed(false);
-    if (!askId) return;
-    return db.on<Record<string, Answer>>(paths.answers(show.id, askId), (v) => {
+    if (!code || !askId) return;
+    return db.on<Record<string, Answer>>(paths.answers(code, askId), (v) => {
       latest.current.answers = v ?? {};
       setAnswers(v ?? {});
     });
-  }, [show.id, askId]);
+  }, [code, askId]);
 
   const offset = useRef(0);
   useEffect(() => {
@@ -182,6 +227,61 @@ export function Live(props: {
     });
   }
 
+  // The donut's round goes on by itself, whatever prova is on.
+  const desk = useDesk();
+  const photos = usePhotos(db, show.id);
+  const onStage = onTable?.type === "donut" ? onTable : null;
+  const donut =
+    onStage ??
+    show.order.find((i): i is DonutGame => i.type === "donut") ??
+    null;
+  const round = useRound(
+    show,
+    donut,
+    // Not its code, which changes when the session is closed and opened.
+    control ? String(control.startedAt ?? 0) : "",
+    () => {
+      const p = donut && ref.current && progressOf(ref.current, donut);
+      return (p?.type === "donut" && p.round) || null;
+    },
+    cues,
+    {
+      onProgress: (patch, quiet) => {
+        if (!donut) return;
+        const put = (c: Control): Control => ({
+          ...c,
+          progress: {
+            ...c.progress,
+            [donut.id]: {
+              ...(progressOf(c, donut) as DonutProgress),
+              ...patch,
+            },
+          },
+        });
+        if (!quiet) return update(put);
+        // Nothing anybody sees has changed.
+        if (!ref.current) return;
+        ref.current = put(ref.current);
+        void saveControl(db, ref.current);
+      },
+      onRuled: donutRuled,
+      onPassed: (question) =>
+        update((c) => (c.ask?.question === question ? { ...c, ask: null } : c)),
+      onStart: () => update(cleared),
+    },
+  );
+
+  // Another session has taken the screens: no clock runs here for nobody.
+  useEffect(() => {
+    if (!props.isOpen) round?.match.stop();
+  }, [props.isOpen]);
+
+  /** From zero, for people nobody knows yet: with a code of its own. */
+  async function restart(): Promise<void> {
+    const code = live ? await newCode(db, show.id) : "";
+    update(() => newControl(show, code));
+  }
+
   function update(fn: (c: Control) => Control): void {
     const prev = ref.current;
     if (!prev) return;
@@ -193,9 +293,24 @@ export function Live(props: {
     void publishStage(db, stageOf(show, next, ++rev.current));
   }
 
+  const { framed } = props;
+  const [open, setOpen] = useState(
+    () => localStorage.getItem(OPEN_KEY) !== "no",
+  );
+  const onIndex =
+    control && onTable && isGame(onTable) && onTable.type !== "donut"
+      ? (progressOf(control, onTable) as { index: number }).index
+      : 0;
+  useFollow(
+    `${control?.scene} ${control?.step} ${onIndex} ${askId}`,
+    // Framed, it would scroll the page around it too.
+    !!control && !framed,
+  );
+
   if (!control) return <div class="card muted">Carregant…</div>;
 
-  const t = totals(show, control);
+  /** Open to the public. */
+  const live = props.isOpen && !!control.code;
   const current = show.order[control.step];
   const game = control.scene === "game" && isGame(current) ? current : null;
 
@@ -210,6 +325,30 @@ export function Live(props: {
 
   function go(scene: SceneKind, step = control!.step): void {
     update((c) => ({ ...cleared(paused(c)), scene, step }));
+  }
+
+  const stops = stopsOf(show);
+  const at = stops.findIndex((stop) => isAt(stop, control));
+  const visit = (stop: Stop) =>
+    go(stop.scene, stop.step < 0 ? undefined : stop.step);
+  /** Along the programme. The start page has its own way of doing that. */
+  const move = (delta: 1 | -1) => {
+    const stop = stops[at + delta];
+    if (stop && !framed) visit(stop);
+  };
+
+  function pick(g: Asked, step: number, index: number): void {
+    if (ref.current?.step !== step || ref.current.scene !== "game")
+      go("game", step);
+    setProgress(g, (q) =>
+      !("index" in q) || q.index === index
+        ? q
+        : {
+            ...q,
+            index,
+            revealed: false,
+          },
+    );
   }
 
   function setProgress<P extends GameProgress>(
@@ -230,20 +369,11 @@ export function Live(props: {
         progress: { ...c.progress, [g.id]: after },
       };
       ruling = newRuling(g, before, after);
-      // The bell starts the clock, and so does the rebound.
-      if (
-        before.type === "song" &&
-        after.type === "song" &&
-        after.buzzed >= 0 &&
-        after.buzzed !== before.buzzed
-      )
-        return started(next, g);
       const shown =
         "revealed" in before &&
         "revealed" in after &&
         after.revealed &&
         !before.revealed;
-      // A song that goes to the rebound is ruled but not over.
       const over = "revealed" in after && after.revealed && (ruling || shown);
       if (over && g.type !== "donut" && "index" in after)
         settled = g.items[after.index]?.id ?? "";
@@ -356,7 +486,10 @@ export function Live(props: {
         : c,
     );
     try {
-      await db.update("", scoringWrites(show, ask, answers, players));
+      await db.update(
+        "",
+        scoringWrites(show, ref.current!.code, ask, answers, players),
+      );
       setScoreFailed(false);
     } catch (err) {
       console.error("[live] scoring failed", err);
@@ -386,276 +519,313 @@ export function Live(props: {
   const common = {
     show,
     openAsk,
-    asking: !!control.ask,
+    asking: !!control.ask || !live,
     wildcardsLeft,
-    cues,
+    onLeave: framed ? undefined : move,
+    nextLabel: stops[at + 1]?.label ?? "",
   };
+  const other = game?.type === "donut" ? null : game;
+  const count = Object.keys(players).length;
+
+  const askPanel = control.ask && (
+    <Panel id="ask" desk={desk} class="ask-panel">
+      <AskPanel
+        control={control}
+        answers={answers}
+        players={players}
+        left={left}
+        contestant={show.players[control.ask.seat] ?? ""}
+        onPhase={setPhase}
+        onVotes={showVotes}
+        scoreFailed={scoreFailed}
+        onOverride={override}
+        onReveal={() => void reveal()}
+        onClear={() => update((c) => ({ ...c, ask: null }))}
+      />
+    </Panel>
+  );
+
+  const winnerToggle =
+    control.scene === "winner"
+      ? () => update((c) => ({ ...c, winnerRevealed: !c.winnerRevealed }))
+      : control.scene === "publicWinner"
+        ? () =>
+            update((c) => ({
+              ...c,
+              publicWinnerRevealed: !c.publicWinnerRevealed,
+            }))
+        : undefined;
+  const winnerButton = (
+    <>
+      {control.scene === "publicWinner" && (
+        <p>{publicWinnerNote(publicWinners(players))}</p>
+      )}
+      <button class="primary" onClick={winnerToggle}>
+        {control.scene === "winner"
+          ? control.winnerRevealed
+            ? "Amaga el guanyador"
+            : "🏆 Revela el guanyador"
+          : control.publicWinnerRevealed
+            ? "Amaga el guanyador del públic"
+            : "🏆 Revela el guanyador del públic"}{" "}
+        <kbd>V</kbd>
+      </button>
+    </>
+  );
+
+  const controls = (g: Asked) => (
+    <>
+      {turnSecondsOf(g) > 0 && !atEnd && (
+        <TurnBar
+          seconds={turnSecondsOf(g)}
+          turn={turn}
+          left={turnLeft}
+          onToggle={() => toggleTurn(g)}
+          onRestart={() => update((c) => started(c, g))}
+        />
+      )}
+      {g.type === "spelling" && (
+        <SpellingControl
+          {...common}
+          key={g.id}
+          game={g}
+          progress={progressOf(control, g) as never}
+          setProgress={(fn) => setProgress(g, fn)}
+        />
+      )}
+      {g.type === "song" && (
+        <SongControl
+          {...common}
+          key={g.id}
+          game={g}
+          progress={progressOf(control, g) as never}
+          setProgress={(fn) => setProgress(g, fn)}
+        >
+          <SongButtons
+            show={show}
+            control={control}
+            setProgress={setProgress}
+            game={g}
+            index={onIndex}
+          />
+        </SongControl>
+      )}
+      {g.type === "quote" && (
+        <QuoteControl
+          {...common}
+          key={g.id}
+          game={g}
+          progress={progressOf(control, g) as never}
+          setProgress={(fn) => setProgress(g, fn)}
+        />
+      )}
+      {askPanel}
+    </>
+  );
+
+  const donutPanels = (
+    <div key="donut" class={`doc-donut ${onStage ? "doc-here" : ""}`}>
+      <DonutPanels
+        show={show}
+        round={round}
+        desk={desk}
+        onStage={!!onStage}
+        onPutOnStage={() => donut && go("game", show.order.indexOf(donut))}
+        asking={!!control.ask || !live}
+        openAsk={openAsk}
+        photos={photos}
+        wildcards={control.wildcards}
+        onWildcards={changeWildcards}
+        onShow={props.onShow}
+        intro={
+          donut && (
+            <ReadOut game={donut} place="intro" open={!framed || !!onStage} />
+          )
+        }
+        outro={donut && <ReadOut game={donut} place="outro" open={!framed} />}
+      >
+        {!other && askPanel}
+      </DonutPanels>
+      {onStage && !framed && (
+        <div class="row doc-next">
+          <button onClick={() => move(-1)}>← {stops[at - 1]?.label}</button>
+          <button class="primary" onClick={() => move(1)}>
+            {stops[at + 1]?.label} →
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
+  // The programme in order. The donut has boxes of its own: what comes before
+  // and after it is one sheet each.
+  const parts: ComponentChildren[] = [];
+  let sheet: ComponentChildren[] = [];
+  let sheets = 0;
+  const endSheet = () => {
+    if (!sheet.length) return;
+    const id = `programme${sheets++ || ""}`;
+    parts.push(
+      <Panel key={id} id={id} desk={desk} class="doc">
+        {sheet}
+      </Panel>,
+    );
+    sheet = [];
+  };
+  let number = 0;
+  for (const stop of stops) {
+    const item =
+      stop.scene === "game" || stop.scene === "break"
+        ? show.order[stop.step]
+        : undefined;
+    const here = isAt(stop, control);
+    if (item && isGame(item)) number++;
+    if (framed && !(here && game)) continue;
+    if (item && item === donut) {
+      endSheet();
+      parts.push(donutPanels);
+    } else if (item && isGame(item) && item.type !== "donut") {
+      sheet.push(
+        <Prova
+          key={item.id}
+          show={show}
+          control={control}
+          game={item}
+          number={number}
+          here={here}
+          live={props.isOpen}
+          open={open || here}
+          texts={
+            framed
+              ? { intro: atStart, outro: atEnd }
+              : { intro: open || here, outro: open || here }
+          }
+          onGo={() => visit(stop)}
+          onPick={(index) => pick(item, stop.step, index)}
+          setProgress={setProgress}
+          onAdjust={adjust}
+        >
+          {here && controls(item)}
+        </Prova>,
+      );
+    } else {
+      sheet.push(
+        <Line
+          key={item?.id ?? `${stop.scene}${stop.step}`}
+          stop={stop}
+          here={here}
+          live={props.isOpen}
+          onGo={() => visit(stop)}
+        >
+          {winnerToggle && winnerButton}
+        </Line>,
+      );
+    }
+  }
+  endSheet();
+  // With no donut, the contestants' boxes are still wanted.
+  if (!donut && !framed) parts.push(donutPanels);
+
+  const sideMoved = ["points", "scenes", "keys", "public"].some(
+    (id) => desk.places[id],
+  );
 
   return (
-    <div class="live">
-      <aside class="live-left">
-        <section class="card">
-          <h2>Sessió</h2>
-          {props.isOpen ? (
-            <div class="open-badge">● OBERTA A LES PANTALLES</div>
-          ) : (
-            <button class="primary" onClick={props.onOpen}>
-              Obre aquesta sessió a les pantalles
-            </button>
-          )}
-        </section>
-        <section class="card">
-          <h2>Pantalla</h2>
-          <ol class="order">
-            <li
-              class={control.scene === "lobby" ? "here" : ""}
-              onClick={() => go("lobby")}
-            >
-              Inici · QR
-            </li>
-            {show.order.map((item, i) => {
-              const here =
-                (control.scene === "game" || control.scene === "break") &&
-                control.step === i;
-              return (
-                <li
-                  key={item.id}
-                  class={`${here ? "here" : ""} ${item.type === "break" ? "brk" : ""}`}
-                  onClick={() =>
-                    go(item.type === "break" ? "break" : "game", i)
-                  }
-                >
-                  {item.type === "break"
-                    ? `Publicitat · ${item.label}`
-                    : item.title || GAME_LABEL[item.type]}
-                </li>
-              );
-            })}
-            <li
-              class={control.scene === "scores" ? "here" : ""}
-              onClick={() => go("scores")}
-            >
-              Recompte final
-            </li>
-            <li
-              class={control.scene === "winner" ? "here" : ""}
-              onClick={() => go("winner")}
-            >
-              Guanyador
-            </li>
-            <li
-              class={control.scene === "publicWinner" ? "here" : ""}
-              onClick={() => go("publicWinner")}
-            >
-              Guanyador del públic
-            </li>
-          </ol>
-          {control.scene === "winner" && (
-            <button
-              class="primary wide"
-              onClick={() =>
-                update((c) => ({ ...c, winnerRevealed: !c.winnerRevealed }))
-              }
-            >
-              {control.winnerRevealed
-                ? "Amaga el guanyador"
-                : "🏆 Revela el guanyador"}
-            </button>
-          )}
-          {control.scene === "publicWinner" && (
-            <button
-              class="primary wide"
-              onClick={() =>
-                update((c) => ({
-                  ...c,
-                  publicWinnerRevealed: !c.publicWinnerRevealed,
-                }))
-              }
-            >
-              {control.publicWinnerRevealed
-                ? "Amaga el guanyador del públic"
-                : "🏆 Revela el guanyador del públic"}
-            </button>
-          )}
-          <button
-            class="sm danger wide"
-            onClick={() => {
-              if (
-                confirm(
-                  "Vols començar el programa de zero? S'esborren totes les puntuacions dels concursants.",
-                )
-              ) {
-                update(() => newControl(show));
-              }
-            }}
-          >
-            Reinicia el programa
-          </button>
-        </section>
-      </aside>
-
+    <div class={`live ${desk.moving || sideMoved ? "desk-moving" : ""}`}>
       <main class="live-main">
-        {control.scene === "game" && game ? (
-          <section class="card">
-            <h2>{game.title || GAME_LABEL[game.type]}</h2>
-            <ReadOut game={game} place="intro" open={atStart} />
-            {turnSecondsOf(game) > 0 && !atEnd && (
-              <TurnBar
-                seconds={turnSecondsOf(game)}
-                turn={turn}
-                left={turnLeft}
-                waiting={!turnKey(game, control)}
-                onToggle={() => toggleTurn(game)}
-                onRestart={() => update((c) => started(c, game))}
-              />
-            )}
-            {game.type === "spelling" && (
-              <SpellingControl
-                {...common}
-                game={game}
-                progress={progressOf(control, game) as never}
-                setProgress={(fn) => setProgress(game, fn)}
-              />
-            )}
-            {game.type === "song" && (
-              <SongControl
-                {...common}
-                game={game}
-                progress={progressOf(control, game) as never}
-                setProgress={(fn) => setProgress(game, fn)}
-              />
-            )}
-            {game.type === "quote" && (
-              <QuoteControl
-                {...common}
-                game={game}
-                progress={progressOf(control, game) as never}
-                setProgress={(fn) => setProgress(game, fn)}
-              />
-            )}
-            {game.type === "donut" && (
-              <DonutControl
-                {...common}
-                onRuled={donutRuled}
-                onPassed={(question) =>
-                  update((c) =>
-                    c.ask?.question === question ? { ...c, ask: null } : c,
+        {!framed && (
+          <>
+            <div class="row live-tools">
+              <span class="grow" />
+              <button
+                class={desk.moving ? "primary" : ""}
+                onClick={() => desk.setMoving(!desk.moving)}
+              >
+                {desk.moving ? "ACABA DE MOURE" : "MOU ELS REQUADRES"}
+              </button>
+              <button onClick={desk.restore}>RESTAURA LES POSICIONS</button>
+              <button
+                class="restart"
+                onClick={() => {
+                  if (
+                    confirm(
+                      live
+                        ? "Vols reiniciar la partida? Tot torna a zero i hi haurà un codi nou: el públic haurà de tornar a entrar."
+                        : "Vols reiniciar la partida? Tot torna a zero.",
+                    )
                   )
-                }
-                onStart={() => update(cleared)}
-                game={game}
-                progress={progressOf(control, game) as never}
-                setProgress={(fn) => setProgress(game, fn)}
-              />
-            )}
-            <ReadOut game={game} place="outro" open={atEnd} />
-          </section>
-        ) : (
-          <section class="card">
-            <h2>A la pantalla</h2>
-            <div class="ctl-big">
-              {control.scene === "lobby" && "Inici · QR per unir-se"}
-              {control.scene === "break" &&
-                `Publicitat · ${current?.type === "break" ? current.label : ""}`}
-              {control.scene === "scores" && "Recompte final"}
-              {control.scene === "winner" &&
-                (control.winnerRevealed
-                  ? "Guanyador revelat"
-                  : "Guanyador (amagat)")}
-              {control.scene === "publicWinner" &&
-                (control.publicWinnerRevealed
-                  ? "Guanyador del públic revelat"
-                  : "Guanyador del públic (amagat)")}
+                    void restart();
+                }}
+              >
+                REINICIA LA PARTIDA
+              </button>
             </div>
-            {control.scene === "publicWinner" && (
-              <p>{publicWinnerNote(publicWinners(players))}</p>
-            )}
-            <p class="muted">Tria una prova a l'esquerra per portar-la.</p>
-          </section>
+          </>
         )}
-
-        {control.ask && (
-          <AskPanel
-            control={control}
-            answers={answers}
-            players={players}
-            left={left}
-            contestant={
-              // After a rebound it is the other one who answers.
-              show.players[
-                now?.type === "song" && now.buzzed >= 0
-                  ? now.buzzed
-                  : control.ask.seat
-              ] ?? ""
-            }
-            onPhase={setPhase}
-            onVotes={showVotes}
-            scoreFailed={scoreFailed}
-            onOverride={override}
-            onReveal={() => void reveal()}
-            onClear={() => update((c) => ({ ...c, ask: null }))}
-          />
+        {!game && !framed && <LineKeys onMove={move} onReveal={winnerToggle} />}
+        {framed && !game && winnerToggle && (
+          <Panel id="winner" desk={desk}>
+            {winnerButton}
+          </Panel>
         )}
+        {parts}
       </main>
 
-      <aside class="live-right">
-        {cueVideos}
-        {now?.type === "donut" && <DonutKeys show={show} />}
-        <section class="card">
-          <h2>Concursants</h2>
-          {[0, 1].map((s) => (
-            <div class="contestant" key={s}>
-              <div class="row">
-                <b class="grow">{show.players[s]}</b>
-                <span class="total">{t[s]}</span>
-              </div>
-              <div class="wild-dashes">
-                {Array.from({ length: WILDCARDS }, (_, i) => {
-                  const spent = i < control.wildcards[s];
-                  return (
-                    <button
-                      key={i}
-                      class={spent ? "spent" : ""}
-                      title={
-                        spent
-                          ? "Comodí gastat — clica per tornar-ne un"
-                          : "Comodí del públic — clica per gastar-ne un"
-                      }
-                      onClick={() => changeWildcards(s, spent ? -1 : 1)}
-                    />
-                  );
-                })}
-              </div>
+      <aside class="live-side">
+        {!framed && (
+          <Panel id="points" desk={desk} class="points">
+            <Totals
+              show={show}
+              control={control}
+              open={open}
+              onToggle={() => {
+                localStorage.setItem(OPEN_KEY, open ? "no" : "yes");
+                setOpen(!open);
+              }}
+            />
+          </Panel>
+        )}
+        {!framed && (
+          <Panel id="scenes" desk={desk}>
+            <h2>Programa</h2>
+            <div class="scenes">
+              {stops.map((stop, i) => (
+                <button
+                  key={i}
+                  class={`tab ${i === at ? "selected" : ""} ${stop.scene === "break" ? "brk" : ""}`}
+                  onClick={() => visit(stop)}
+                >
+                  {stop.label}
+                </button>
+              ))}
             </div>
-          ))}
-          <table class="pts">
-            <tbody>
-              {show.order.filter(isGame).map((g) => {
-                const pts = gamePoints(g, control);
-                return (
-                  <tr key={g.id}>
-                    <td>{g.title || GAME_LABEL[g.type]}</td>
-                    {[0, 1].map((s) => (
-                      <td key={s} class="nowrap">
-                        <button class="xs" onClick={() => adjust(g, s, -1)}>
-                          −
-                        </button>
-                        <b>{pts[s]}</b>
-                        <button class="xs" onClick={() => adjust(g, s, 1)}>
-                          +
-                        </button>
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </section>
-        <section class="card">
+          </Panel>
+        )}
+        {(other || onStage || !framed) && (
+          <Panel id="keys" desk={desk}>
+            <h2>Tecles</h2>
+            <dl class="keys">
+              {(other
+                ? KEYS[other.type].filter(
+                    ([k]) => k !== "V" || !show.settings.lightScreen,
+                  )
+                : onStage
+                  ? donutKeys(show)
+                  : LINE_KEYS
+              ).map(([k, does]) => (
+                <div key={k}>
+                  <dt>
+                    <kbd>{k}</kbd>
+                  </dt>
+                  <dd>{does}</dd>
+                </div>
+              ))}
+            </dl>
+          </Panel>
+        )}
+        <Panel id="public" desk={desk}>
           <h2>
-            Públic · {Object.keys(players).length}{" "}
-            {Object.keys(players).length === 1 ? "connectat" : "connectats"}
+            Públic · {count} {count === 1 ? "connectat" : "connectats"}
           </h2>
           <ol class="board">
             {leaderboard(players, 15).map((p) => (
@@ -665,11 +835,51 @@ export function Live(props: {
               </li>
             ))}
           </ol>
-        </section>
+        </Panel>
+        {cueVideos}
       </aside>
     </div>
   );
 }
+
+const STEPS: [string, string][] = [
+  ["↓", "següent"],
+  ["↑", "anterior"],
+];
+const CLOCK: [string, string] = ["P", "engega o atura el temps"];
+const WILD: [string, string] = ["K", "comodí del públic de qui respon"];
+
+const LINE_KEYS: [string, string][] = [
+  ["↓", "el que ve ara"],
+  ["↑", "l'anterior"],
+  ["V", "revela o amaga el guanyador"],
+];
+
+const KEYS: Record<Exclude<GameKind, "donut">, [string, string][]> = {
+  spelling: [
+    ["C  ←", "correcte"],
+    ["X  →", "incorrecte"],
+    ["ESPAI", "paraula següent"],
+    CLOCK,
+    ["V", "mostra o amaga la paraula"],
+    WILD,
+    ...STEPS,
+  ],
+  song: [
+    ["ESPAI", "cançó següent"],
+    ["V", "revela o amaga la cançó"],
+    ...STEPS,
+  ],
+  quote: [
+    ["A  B", "què ha triat"],
+    ["C  ←", "correcte"],
+    ["X  →", "incorrecte"],
+    ["ESPAI", "frase següent"],
+    CLOCK,
+    WILD,
+    ...STEPS,
+  ],
+};
 
 /** For the admin's eyes, so a tie can be announced as one. */
 function publicWinnerNote(who: { name: string; points: number }[]): string {
@@ -687,12 +897,10 @@ function TurnBar(props: {
   seconds: number;
   turn: TurnClock | null;
   left: number | null;
-  /** A song nobody has rung the bell for. */
-  waiting: boolean;
   onToggle: () => void;
   onRestart: () => void;
 }) {
-  const { turn, waiting } = props;
+  const { turn } = props;
   const running = !!turn?.endsAt;
   const over = !!turn && !running && !turn.left;
   const left = !turn
@@ -700,18 +908,14 @@ function TurnBar(props: {
     : running
       ? (props.left ?? props.seconds)
       : Math.ceil(turn.left / 1000);
-  useKeys({ t: () => !waiting && props.onToggle() }, [waiting, props.onToggle]);
+  useKeys({ p: props.onToggle, t: props.onToggle });
 
   return (
     <div class="row turn-bar">
       <span class={`turn-left ${turn && left <= WARN_AT ? "last" : ""}`}>
         {over ? "Temps!" : `${left} s`}
       </span>
-      <button
-        class={running ? "" : "primary"}
-        disabled={waiting}
-        onClick={props.onToggle}
-      >
+      <button class={running ? "" : "primary"} onClick={props.onToggle}>
         {running
           ? "⏸ Atura el temps"
           : over
@@ -719,12 +923,11 @@ function TurnBar(props: {
             : turn
               ? "▶ Continua"
               : "▶ Engega el temps"}{" "}
-        <kbd>T</kbd>
+        <kbd>P</kbd>
       </button>
       {turn && !over && (
         <button onClick={props.onRestart}>↺ Torna a començar</button>
       )}
-      {waiting && <span class="muted">Comença quan algú pica.</span>}
     </div>
   );
 }
@@ -773,7 +976,7 @@ function AskPanel(props: {
   const locked = ask.phase === "revealed";
 
   return (
-    <section class="card ask-panel">
+    <>
       <h2>👥 Pregunta al públic · {ask.heading}</h2>
       <div class="ctl-text">{ask.prompt}</div>
       <div class="muted">
@@ -878,6 +1081,6 @@ function AskPanel(props: {
           </tbody>
         </table>
       )}
-    </section>
+    </>
   );
 }

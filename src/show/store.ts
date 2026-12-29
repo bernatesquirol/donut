@@ -1,9 +1,14 @@
 import { paths, type Current, type Db } from "./db";
 import {
+  DONUT_SECONDS,
+  NO_MARGINS,
   shortId,
+  WILDCARDS,
   type Control,
   type GameItem,
+  type GameProgress,
   type Show,
+  type SongResult,
   type Stage,
 } from "./types";
 
@@ -43,10 +48,24 @@ export async function loadShow(db: Db, id: string): Promise<Show | null> {
   return stored?.json ? upgrade(JSON.parse(stored.json) as Show) : null;
 }
 
-/** Shows saved while loose text was a list of lines, `unread`. */
+/**
+ * Shows saved while loose text was a list of lines, `unread`, or while a donut
+ * clock was three minutes: those without the big screen's margins yet.
+ */
 export function upgrade(show: Show): Show {
+  const { settings } = show;
   return {
     ...show,
+    settings: settings.screen
+      ? settings
+      : {
+          ...settings,
+          donutSeconds:
+            settings.donutSeconds === 180
+              ? DONUT_SECONDS
+              : settings.donutSeconds,
+          screen: NO_MARGINS,
+        },
     order: show.order.map((item) => {
       if (!("unread" in item)) return item;
       const { unread, ...rest } = item as GameItem & { unread?: string[] };
@@ -65,6 +84,7 @@ export function upgrade(show: Show): Show {
 
 export async function deleteShow(db: Db, id: string): Promise<void> {
   await db.remove(paths.show(id));
+  await db.remove(paths.photos(id));
 }
 
 export function listShows(
@@ -90,16 +110,115 @@ export async function loadControl(
   return json ? upgradeControl(JSON.parse(json) as Control) : null;
 }
 
-/** Controls saved when there were three wildcards, listed by name. */
+/** A song ruled when only one contestant could have it. */
+interface OneSeatResult {
+  seat: number;
+  title: boolean;
+  artist: boolean;
+}
+
+function upgradeProgress(p: GameProgress): GameProgress {
+  if (p.type !== "song") return p;
+  const results = p.results as (SongResult | OneSeatResult | null)[];
+  return {
+    ...p,
+    results: results.map((r) => {
+      if (!r || !("seat" in r)) return r;
+      const of = (got: boolean): [boolean, boolean] => [
+        got && r.seat === 0,
+        got && r.seat === 1,
+      ];
+      return { title: of(r.title), artist: of(r.title && r.artist) };
+    }),
+  };
+}
+
+/** Controls saved with wildcards by name, or with five, or with no code. */
 function upgradeControl(control: Control): Control {
   const spent = (w: number | string[] | undefined): number =>
-    Array.isArray(w) ? w.filter((id) => id === "public").length : (w ?? 0);
+    Math.min(
+      WILDCARDS,
+      Array.isArray(w) ? w.filter((id) => id === "public").length : (w ?? 0),
+    );
   const [a, b] = control.wildcards ?? [];
-  return { ...control, wildcards: [spent(a), spent(b)] };
+  return {
+    ...control,
+    code: control.code ?? "",
+    progress: Object.fromEntries(
+      Object.entries(control.progress ?? {}).map(([id, p]) => [
+        id,
+        upgradeProgress(p),
+      ]),
+    ),
+    wildcards: [spent(a), spent(b)],
+  };
+}
+
+/** No vowels, so no words, and nothing that looks like something else. */
+const CODE_LETTERS = "BCDFGHJKMNPQRSTVWXYZ";
+
+/** A code no run has had, taken for this one. */
+export async function newCode(db: Db, showId: string): Promise<string> {
+  for (;;) {
+    const bytes = crypto.getRandomValues(new Uint8Array(4));
+    const code = Array.from(
+      bytes,
+      (b) => CODE_LETTERS[b % CODE_LETTERS.length],
+    ).join("");
+    if (await db.get(paths.code(code))) continue;
+    await db.set(paths.code(code), { showId, at: Date.now() });
+    return code;
+  }
+}
+
+/** As typed: any case, with spaces or without. */
+export function cleanCode(text: string): string {
+  return text.toUpperCase().replace(/[^A-Z]/g, "");
 }
 
 export function saveControl(db: Db, control: Control): Promise<void> {
   return db.set(paths.control(control.showId), JSON.stringify(control));
+}
+
+/**
+ * The same game with another code, or with none: closed to the public. Either
+ * way everybody who was in is out, and the question they had goes with them.
+ */
+export const withCode = (control: Control, code: string): Control => ({
+  ...control,
+  code,
+  ask: null,
+});
+
+/**
+ * Open a session, the only one alive: every other run loses its code, so its
+ * phones are asked for the new one and its admins see it closed. All in one
+ * write. What the public of those runs did stays in the database.
+ */
+export async function openRun(db: Db, showId: string): Promise<void> {
+  const current: Current = { showId, openedAt: Date.now() };
+  const writes: Record<string, unknown> = { [paths.current()]: current };
+  const controls = await db.get<Record<string, string>>(paths.controls());
+  for (const [id, json] of Object.entries(controls ?? {})) {
+    if (id === showId) continue;
+    const control = JSON.parse(json) as Control;
+    if (!control.code) continue;
+    const closed: Control = { ...control, code: "", ask: null, turn: null };
+    writes[paths.control(id)] = JSON.stringify(closed);
+    writes[paths.stage(id)] = null;
+  }
+  await db.update("", writes);
+}
+
+/** Follow a session's control as saved, by this admin or by another. */
+export function followControl(
+  db: Db,
+  showId: string,
+  cb: (control: Control | null) => void,
+): () => void {
+  return db.on<string>(paths.control(showId), (json) =>
+    cb(json ? upgradeControl(JSON.parse(json) as Control) : null),
+  );
 }
 
 export function publishStage(db: Db, stage: Stage): Promise<void> {
@@ -112,7 +231,8 @@ export function followStage(
   cb: (stage: Stage | null, current: Current | null) => void,
 ): () => void {
   let stopStage: (() => void) | null = null;
-  let showId = "";
+  // Not "" yet: that there is none open is news too.
+  let showId: string | null = null;
   const stopCurrent = db.on<Current>(paths.current(), (current) => {
     const next = current?.showId ?? "";
     if (next === showId) return;

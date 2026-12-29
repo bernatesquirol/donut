@@ -9,23 +9,21 @@ import {
 
 /** Seconds a contestant has to answer in this prova, 0 for no limit. */
 export function turnSecondsOf(game: GameItem): number {
-  // The donut has its own clocks.
-  if (game.type === "donut") return 0;
+  // The donut has its own clocks, and a song is for whoever says it first.
+  if (game.type === "donut" || game.type === "song") return 0;
   return game.turnSeconds ?? TURN_SECONDS[game.type];
 }
 
 /**
- * What a clock is for: this question and, for a song, whoever rang the bell.
- * Empty when nobody has to answer. A clock whose key is no longer this one
+ * What a clock is for: this question. Empty when nobody has to answer. A clock whose key is no longer this one
  * belongs to a question that has gone, so moving on needs no clean-up.
  */
 export function turnKey(game: GameItem, control: Control): string {
   const p = progressOf(control, game);
-  if (game.type === "donut" || p.type === "donut") return "";
+  if (!turnSecondsOf(game) || p.type === "donut") return "";
+  if (game.type === "donut") return "";
   const item = game.items[p.index];
-  if (!item) return "";
-  if (p.type !== "song") return `${game.id}/${item.id}`;
-  return p.buzzed < 0 ? "" : `${game.id}/${item.id}/${p.buzzed}`;
+  return item ? `${game.id}/${item.id}` : "";
 }
 
 /** The clock of the question on the table, if it has been started. */
@@ -48,7 +46,8 @@ function rulingOf(game: GameItem, p: GameProgress, i: number): Ruling | null {
   }
   if (p.type === "song") {
     const r = p.results[i];
-    return r && r.seat >= 0 && r.title ? "correct" : null;
+    if (!r) return null;
+    return [...r.title, ...r.artist].includes(true) ? "correct" : "wrong";
   }
   return null;
 }
@@ -60,12 +59,6 @@ export function newRuling(
   after: GameProgress,
 ): Ruling | null {
   if (after.type === "donut") return null;
-  if (
-    before.type === "song" &&
-    after.type === "song" &&
-    after.failed.length > before.failed.length
-  )
-    return "wrong";
   const now = rulingOf(game, after, after.index);
   return now === rulingOf(game, before, after.index) ? null : now;
 }

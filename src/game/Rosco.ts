@@ -472,8 +472,7 @@ function label(size: number, fill: number, fontFamily: string): Text {
     style: new TextStyle({
       fontFamily,
       fontSize: size,
-      // The slab has one weight, and a faked bold would fill its holes.
-      fontWeight: fontFamily === fonts.slab ? "400" : "700",
+      fontWeight: "700",
       fill,
       align: "center",
     }),

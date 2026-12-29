@@ -1,6 +1,7 @@
 import { applyRows, parseRows } from "../doc/paste";
 import { newBoard, newLiveKey, type GameDoc } from "../doc/types";
 import {
+  DONUT_SECONDS,
   defaultSettings,
   isGame,
   shortId,
@@ -581,7 +582,7 @@ function emptyDoc(title: string, players: [string, string]): GameDoc {
     id: shortId("doc"),
     title,
     updatedAt: new Date().toISOString(),
-    timeLimit: 180,
+    timeLimit: DONUT_SECONDS,
     boards: [newBoard(players[0]), newBoard(players[1])],
     liveKey: newLiveKey(),
   };

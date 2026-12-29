@@ -76,10 +76,13 @@ export const metrics = {
   radius: 10,
 } as const;
 
+/** The same as `--sans` in public/style.css. */
+const typewriter = "'American Typewriter', Cutive, 'Courier New', serif";
+
 export const fonts = {
-  ui: "Archivo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
-  /** Loud and wide: letters, names, numbers. Never a sentence. */
-  slab: "'Holtwood One SC', 'Alfa Slab One', Rockwell, Georgia, serif",
+  ui: typewriter,
+  /** Loud: letters, names, numbers. The same one, always in bold. */
+  slab: typewriter,
 } as const;
 
 /**
@@ -88,11 +91,10 @@ export const fonts = {
  */
 export async function loadFonts(): Promise<void> {
   const wait = new Promise((done) => setTimeout(done, 3000));
-  const all = [
-    "700 20px Archivo",
-    "600 20px Archivo",
-    "20px 'Holtwood One SC'",
-  ];
+  const all = ["American Typewriter", "Cutive"].flatMap((name) => [
+    `20px '${name}'`,
+    `700 20px '${name}'`,
+  ]);
   await Promise.race([
     Promise.allSettled(all.map((font) => document.fonts.load(font, "Aç1"))),
     wait,

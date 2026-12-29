@@ -432,12 +432,14 @@ export class Scene extends Container {
    * Two things rule it out. A round-wide notice — "ROUND OVER" — belongs to
    * no donut and so has nowhere to sit in a column; and a stage narrow
    * enough that a column would be thinner than a readable panel is not a
-   * stage with two columns on it. Either way the panels go in a row across
+   * stage with two columns on it. Nor is it for the big screen, where the
+   * only question gets the whole width, to be read from far. Either way the panels go in a row across
    * the foot instead.
    */
   private columnsFit(questions: QuestionView[]): boolean {
     const n = this.roscos.length;
     if (n === 0 || questions.length === 0) return false;
+    if (this.spotlight !== null) return false;
     if (questions.some((q) => q.seat < 0 || q.seat >= n)) return false;
 
     const weights = this.columnWeights();
@@ -525,8 +527,8 @@ export class Scene extends Container {
 
   /**
    * The donuts sharing the middle, with the panels in one row across the
-   * foot. For the two cases a column cannot take: a round-wide notice, which
-   * is nobody's, and a stage too narrow to split into columns.
+   * foot. For what a column cannot take: a round-wide notice, which is
+   * nobody's, a stage too narrow to split into columns, and the big screen.
    */
   private placeRow(
     shown: QuestionView[],
@@ -732,6 +734,7 @@ export class Scene extends Container {
     placements.forEach(({ question, x, y, w, h }, i) => {
       const panel = this.panels[i];
       panel.setPoster(poster);
+      panel.setRoom(this.spotlight !== null);
       panel.set(question, this.headingOf(question, single));
       panel.position.set(x, y);
       panel.layout(w, h);

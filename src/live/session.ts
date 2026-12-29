@@ -19,7 +19,9 @@ export interface HostClock {
 }
 
 export class HostSession {
-  private rev = 0;
+  // From the clock, so that a console that is loaded again does not start
+  // below what the screens have already seen, which they would ignore.
+  private rev = Date.now();
   private offsetMs = 0;
   private lastRunId = -1;
   private startedAt: number | null = null;

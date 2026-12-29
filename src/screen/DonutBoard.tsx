@@ -1,8 +1,10 @@
 import { useEffect, useRef } from "preact/hooks";
 import type { AppConfig } from "../config";
 import { createBoard, type BoardHandle } from "../game/board";
+import { viewOfLive } from "../live/project";
 import { ClientSession } from "../live/session";
 import { createTransport } from "../live/transport";
+import type { LiveMatch } from "../live/types";
 
 /**
  * Both donuts, live, the way `/play` draws them — following the room the
@@ -14,6 +16,8 @@ export function DonutBoard(props: {
   room: string;
   title: string;
   swapped: boolean;
+  /** Draw this and follow nothing: a preview. */
+  still?: LiveMatch | null;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const board = useRef<BoardHandle | null>(null);
@@ -26,7 +30,8 @@ export function DonutBoard(props: {
   );
 
   useEffect(() => {
-    if (!props.room) return;
+    const { still } = props;
+    if (!props.room && !still) return;
     let disposed = false;
     let cleanup = () => {};
 
@@ -37,6 +42,19 @@ export function DonutBoard(props: {
       }
       board.current = made;
       made.scene.setSwapped(swapped.current);
+      if (still) {
+        const view = viewOfLive(still, 0);
+        made.scene.setTitle(props.title);
+        made.scene.setHint("");
+        made.scene.setSpotlight(view.turn);
+        made.scene.setState(view);
+        made.scene.setClocks(view.seats.map((s) => s.remainingMs));
+        cleanup = () => {
+          board.current = null;
+          made.destroy();
+        };
+        return;
+      }
       const session = new ClientSession(
         createTransport(props.config),
         props.room,
@@ -65,7 +83,7 @@ export function DonutBoard(props: {
       disposed = true;
       cleanup();
     };
-  }, [props.room]);
+  }, [props.room, JSON.stringify(props.still ?? null)]);
 
   return <div class="bs-donut" ref={host} />;
 }

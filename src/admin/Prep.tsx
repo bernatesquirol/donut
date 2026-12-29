@@ -2,6 +2,7 @@ import { useState } from "preact/hooks";
 import { htmlToMarked, parseScript, renamePlayers } from "../show/parse";
 import { newGame, SCHEMAS } from "../show/schema";
 import {
+  DONUT_SECONDS,
   GAME_LABEL,
   shortId,
   type GameItem,
@@ -9,10 +10,12 @@ import {
   type OrderItem,
   type Show,
 } from "../show/types";
+import type { Db } from "../show/db";
+import { usePhotos } from "../show/photos";
 import { CuesEditor } from "./CueSounds";
 import { DonutEditor } from "./DonutEditor";
 import { ItemsEditor, SettingsEditor } from "./ItemsEditor";
-import { SongClips } from "./SongClips";
+import { PhotoField } from "./PhotoField";
 import { TextBlocks } from "./TextBlocks";
 import type { SaveState } from "./useShow";
 
@@ -30,12 +33,14 @@ const SAVE_LABEL: Record<SaveState, string> = {
  * not, load the song clips. It saves itself.
  */
 export function Prep(props: {
+  db: Db;
   show: Show;
   onChange: (show: Show) => void;
   onSave: () => void;
   state: SaveState;
 }) {
   const { show, onChange } = props;
+  const photos = usePhotos(props.db, show.id);
   const [script, setScript] = useState("");
   const [warnings, setWarnings] = useState<string[]>([]);
 
@@ -123,18 +128,27 @@ export function Prep(props: {
           </label>
           <div />
           {[0, 1].map((i) => (
-            <label class="field" key={i}>
-              <span>Concursant {i === 0 ? "esquerra" : "dreta"}</span>
-              <input
-                type="text"
-                value={show.players[i]}
-                onInput={(e) => {
-                  const players: [string, string] = [...show.players];
-                  players[i] = e.currentTarget.value;
-                  onChange(renamePlayers(show, players));
-                }}
+            <div key={i}>
+              <label class="field">
+                <span>Concursant {i === 0 ? "esquerra" : "dreta"}</span>
+                <input
+                  type="text"
+                  value={show.players[i]}
+                  onInput={(e) => {
+                    const players: [string, string] = [...show.players];
+                    players[i] = e.currentTarget.value;
+                    onChange(renamePlayers(show, players));
+                  }}
+                />
+              </label>
+              <PhotoField
+                db={props.db}
+                showId={show.id}
+                seat={i}
+                name={show.players[i]}
+                photo={photos[i]}
               />
-            </label>
+            </div>
           ))}
         </div>
         <div class="row">
@@ -188,7 +202,8 @@ export function Prep(props: {
                   ...show,
                   settings: {
                     ...show.settings,
-                    donutSeconds: Number(e.currentTarget.value) || 180,
+                    donutSeconds:
+                      Number(e.currentTarget.value) || DONUT_SECONDS,
                   },
                 })
               }
@@ -356,16 +371,11 @@ function GameEditor(props: {
         />
       )}
       {game.type === "song" && (
-        <SongClips showId={show.id} songs={game.items} bulk>
-          {(cell) => (
-            <ItemsEditor
-              {...common}
-              items={game.items}
-              onChange={(items) => onChange({ ...game, items })}
-              extra={{ title: "Àudio", cell }}
-            />
-          )}
-        </SongClips>
+        <ItemsEditor
+          {...common}
+          items={game.items}
+          onChange={(items) => onChange({ ...game, items })}
+        />
       )}
       {game.type === "donut" && (
         <DonutEditor

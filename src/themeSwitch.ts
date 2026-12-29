@@ -1,5 +1,5 @@
 import { loadConfig } from "./config";
-import { setPalette, type ThemeName } from "./theme";
+import { palettes, setPalette, type ThemeName } from "./theme";
 
 type Site = keyof ReturnType<typeof loadConfig>["theme"];
 
@@ -25,6 +25,8 @@ export function startTheme(path: string): void {
   const inLink = new URLSearchParams(location.search).has(`theme.${site}`);
   const chosen = inLink ? null : localStorage.getItem(key());
   document.documentElement.dataset.site = site;
+  // The big screen is dark on real black, as in public/style.css.
+  if (site === "screen") palettes.dark.bg = 0x000000;
 
   const button = document.createElement("button");
   button.type = "button";

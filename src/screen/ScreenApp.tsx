@@ -1,17 +1,22 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { renderSVG } from "uqr";
-import { loadConfig } from "../config";
-import { deviceLink } from "../router";
+import { loadConfig, type AppConfig } from "../config";
+import type { LiveMatch } from "../live/types";
+import { deviceLink, link } from "../router";
 import { donutShape, snippet } from "../game/cut";
 import { leaderboard, moves, publicWinners } from "../show/ask";
 import { useCountdown } from "../show/countdown";
 import { createDb, paths, type Db } from "../show/db";
+import { usePhotos, type Photos } from "../show/photos";
 import { followStage } from "../show/store";
 import {
+  NO_MARGINS,
   WILDCARDS,
   type Answer,
   type Mark,
   type Player,
+  type SceneKind,
   type StagePlayer,
   type Stage,
   type StageAsk,
@@ -20,6 +25,7 @@ import {
 import { deName, pointsLabel } from "../show/words";
 import { DonutBoard } from "./DonutBoard";
 import { Fit } from "./Fit";
+import { isPreview, PREVIEW_READY, type PreviewScene } from "./preview";
 
 /** The most names a tie of the public puts on the screen. */
 const MAX_TIED = 12;
@@ -29,38 +35,42 @@ const MAX_TIED = 12;
  *
  * Follows whichever session the admin has open, and draws only the `Stage`
  * the admin publishes — which never holds an answer before it is revealed.
- * Always on the right: how to join, who is playing along, and the public's
- * leaderboard. Always along the foot: the two contestants, their points and
- * their wildcards.
  */
 export function ScreenApp() {
   const config = useMemo(() => loadConfig(), []);
   const db = useMemo(() => createDb(config), []);
+  return isPreview() ? (
+    <PreviewScreen db={db} config={config} />
+  ) : (
+    <LiveScreen db={db} config={config} />
+  );
+}
+
+interface Source {
+  db: Db;
+  config: AppConfig;
+}
+
+/** The session that is open. */
+function LiveScreen(props: Source) {
+  const { db } = props;
   const [stage, setStage] = useState<Stage | null>(null);
   const [players, setPlayers] = useState<Record<string, Player>>({});
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
-  const [arrivals, setArrivals] = useState<{ id: string; name: string }[]>([]);
+  const [arrivals, setArrivals] = useState<Arrival[]>([]);
   const seen = useRef<Set<string> | null>(null);
-  const joinUrl = deviceLink("/join");
-  const qr = useMemo(
-    () =>
-      renderSVG(joinUrl, {
-        border: 1,
-        whiteColor: "#ffffff",
-        blackColor: "#0b0d11",
-      }),
-    [joinUrl],
-  );
+  const photos = usePhotos(db, stage?.showId ?? "");
 
   useEffect(() => followStage(db, (s) => setStage(s)), []);
 
-  const showId = stage?.showId ?? "";
+  const code = stage?.code ?? "";
   useEffect(() => {
     seen.current = null;
     setPlayers({});
     setAnswers({});
-    if (!showId) return;
-    return db.on<Record<string, Player>>(paths.players(showId), (v) => {
+    setArrivals([]);
+    if (!code) return;
+    return db.on<Record<string, Player>>(paths.players(code), (v) => {
       const all = v ?? {};
       setPlayers(all);
       // The first read is everyone already here; only later ones are arrivals.
@@ -87,108 +97,306 @@ export function ScreenApp() {
         }
       }
     });
-  }, [showId]);
+  }, [code]);
 
   const askId = stage?.ask?.id ?? "";
   useEffect(() => {
     // The last question's answers stay when it leaves the screen: they say who
     // moved in the leaderboard, until there is another question.
-    if (!showId || !askId) return;
+    if (!code || !askId) return;
     setAnswers({});
-    return db.on<Record<string, Answer>>(paths.answers(showId, askId), (v) =>
+    return db.on<Record<string, Answer>>(paths.answers(code, askId), (v) =>
       setAnswers(v ?? {}),
     );
-  }, [showId, askId]);
+  }, [code, askId]);
 
-  if (!stage) {
+  return (
+    <ScreenView
+      {...props}
+      stage={stage}
+      photos={photos}
+      players={players}
+      answers={Object.keys(answers).length}
+      moved={moves(players, answers)}
+      arrivals={arrivals}
+    />
+  );
+}
+
+/** Whatever the admin sends, to see how it looks. */
+function PreviewScreen(props: Source) {
+  const [scene, setScene] = useState<PreviewScene | null>(null);
+  useEffect(() => {
+    const hear = (e: MessageEvent) => {
+      if (e.source === window.parent && e.origin === location.origin)
+        setScene(e.data as PreviewScene);
+    };
+    window.addEventListener("message", hear);
+    window.parent.postMessage(PREVIEW_READY, location.origin);
+    return () => window.removeEventListener("message", hear);
+  }, []);
+  if (!scene) return null;
+  return <ScreenView {...props} {...scene} moved={new Map()} arrivals={[]} />;
+}
+
+interface Arrival {
+  id: string;
+  name: string;
+}
+
+/**
+ * The page. On the right, at the entrance, how to join; and there and while a
+ * question is put to the public, their leaderboard. Along the foot: the two contestants, their
+ * points and their wildcards.
+ */
+export function ScreenView(
+  props: Source & {
+    stage: Stage | null;
+    photos: Photos;
+    players: Record<string, Player>;
+    /** How many have come in for the question. */
+    answers: number;
+    moved: Map<string, 1 | -1>;
+    arrivals: Arrival[];
+    donut?: LiveMatch | null;
+  },
+) {
+  const { db, config, stage, players, photos } = props;
+  const code = stage?.code ?? "";
+  // The trial's phones need no code, and a real one scans its way to the
+  // session that is open.
+  const joinUrl = deviceLink(
+    code && !config.live.trial ? `/join?codi=${code}` : "/join",
+  );
+  const qr = useMemo(
+    () =>
+      renderSVG(joinUrl, {
+        border: 1,
+        whiteColor: "#ffffff",
+        blackColor: "#0b0d11",
+      }),
+    [joinUrl],
+  );
+  // The code is said apart: without it, the address is short enough to type.
+  const address = joinUrl.replace(/^https?:\/\//, "").replace(/\?.*$/, "");
+
+  // The donut is the board: with the light screen too.
+  const donut = stage?.scene === "game" && stage.game?.kind === "donut";
+
+  if (stage?.light && !stage.ask && !donut) {
     return (
-      <div class="bs bs-empty">
-        <div class="bs-logo">EL DONUT</div>
-        <div class="bs-sub">Esperant que s'obri la sessió…</div>
-      </div>
+      <LightScreen
+        db={db}
+        stage={stage}
+        photos={photos}
+        qr={qr}
+        address={address}
+      />
+    );
+  }
+
+  if (!stage || stage.scene === "logo") {
+    return (
+      <Page scene="logo" stage={stage}>
+        <Start />
+      </Page>
     );
   }
 
   const count = Object.keys(players).length;
-  const moved = moves(players, answers);
   const lobby = stage.scene === "lobby";
   const final = stage.scene === "winner" || stage.scene === "publicWinner";
   const answering = stage.game?.seat ?? -1;
+  // At the entrance, as soon as there is a session to join.
+  const side = !!code && (lobby || (!!stage.ask && !final));
 
   return (
-    <div class={`bs scene-${stage.scene}`}>
-      <main class="bs-main">
-        {lobby && (
-          <Lobby stage={stage} qr={qr} url={joinUrl} players={players} />
-        )}
-        {stage.scene === "game" && stage.game && (
-          <GameView db={db} config={config} game={stage.game} stage={stage} />
-        )}
-        {stage.scene === "break" && (
-          <>
-            <Backdrop name={stage.breakLabel} />
-            <Fit class="bs-center">
-              <div class="bs-kicker">PUBLICITAT</div>
-              <div class="fit-word bs-huge">{stage.breakLabel}</div>
-            </Fit>
-          </>
-        )}
-        {stage.scene === "scores" && <Scores stage={stage} />}
-        {stage.scene === "winner" && <Winner stage={stage} />}
-        {stage.scene === "publicWinner" && (
-          <PublicWinner stage={stage} players={players} />
-        )}
-        {stage.ask && stage.scene !== "lobby" && (
-          <AskView
-            db={db}
-            ask={stage.ask}
-            answers={Object.keys(answers).length}
-            stage={stage}
-          />
-        )}
-      </main>
+    <Page scene={stage.scene} stage={stage}>
+      <div class={`bs ${side ? "with-side" : ""}`}>
+        <main class="bs-main">
+          {lobby && <Start />}
+          {stage.scene === "game" && stage.game && (
+            <GameView
+              db={db}
+              config={config}
+              game={stage.game}
+              stage={stage}
+              donut={props.donut}
+            />
+          )}
+          {stage.scene === "break" && (
+            <>
+              <Backdrop name={stage.breakLabel} />
+              <Fit class="bs-center">
+                <div class="bs-kicker">PUBLICITAT</div>
+                <div class="fit-word bs-huge">{stage.breakLabel}</div>
+              </Fit>
+            </>
+          )}
+          {stage.scene === "scores" && <Scores stage={stage} />}
+          {stage.scene === "winner" && <Winner stage={stage} photos={photos} />}
+          {stage.scene === "publicWinner" && (
+            <PublicWinner stage={stage} players={players} />
+          )}
+          {stage.ask && !lobby && (
+            <AskView
+              db={db}
+              ask={stage.ask}
+              answers={props.answers}
+              stage={stage}
+            />
+          )}
+        </main>
 
-      {!lobby && !final && (
-        <aside class="bs-side">
-          <div class="bs-qr" dangerouslySetInnerHTML={{ __html: qr }} />
-          <div class="bs-url">{joinUrl.replace(/^https?:\/\//, "")}</div>
-          <div class="bs-count">{count} jugant</div>
-          <ol class="bs-board">
-            {leaderboard(players, 8).map((p) => (
-              <li key={p.id}>
-                <span>{p.name}</span>
-                <Move way={moved.get(p.id)} />
-                <b>{p.points}</b>
-              </li>
-            ))}
-          </ol>
-          <div class="bs-arrivals">
-            {arrivals.map((a) => (
-              <div class="bs-arrival" key={a.id}>
-                + {a.name}
+        {side && (
+          <aside class="bs-side">
+            {lobby && (
+              <>
+                <div class="bs-qr" dangerouslySetInnerHTML={{ __html: qr }} />
+                <Code code={code} />
+                <div class="bs-url">{address}</div>
+              </>
+            )}
+            <div class="bs-count">{count} jugant</div>
+            <ol class="bs-board">
+              {leaderboard(players, 8).map((p) => (
+                <li key={p.id}>
+                  <span>{p.name}</span>
+                  <Move way={props.moved.get(p.id)} />
+                  <b>{p.points}</b>
+                </li>
+              ))}
+            </ol>
+            <div class="bs-arrivals">
+              {props.arrivals.map((a) => (
+                <div class="bs-arrival" key={a.id}>
+                  + {a.name}
+                </div>
+              ))}
+            </div>
+          </aside>
+        )}
+
+        {/* The donut names both contestants itself, and needs the height. */}
+        {!lobby && !final && !donut && (
+          <footer class="bs-players">
+            {seatsOf(stage).map(({ p, i }) => (
+              <div class={`bs-player ${answering === i ? "on" : ""}`} key={i}>
+                <Photo src={photos[i]} />
+                <div class="bs-pname">
+                  <div class="bs-name">{p.name}</div>
+                  <div class="bs-wild">
+                    {Array.from({ length: WILDCARDS }, (_, n) => (
+                      <i key={n} class={n < p.wildcardsUsed ? "spent" : ""} />
+                    ))}
+                  </div>
+                </div>
+                <div class="bs-ptotal">{p.total}</div>
               </div>
             ))}
-          </div>
-        </aside>
-      )}
+          </footer>
+        )}
+      </div>
+    </Page>
+  );
+}
 
-      {!lobby && !final && (
+/**
+ * The light big screen: the same page for the whole show, with the prova, its
+ * clock and the points. Only the donut and a question to the public take its
+ * place.
+ */
+function LightScreen(props: {
+  db: Db;
+  stage: Stage;
+  photos: Photos;
+  qr: string;
+  address: string;
+}) {
+  const { db, stage, photos } = props;
+  const { game } = stage;
+  /** Only at the entrance. */
+  const qr = stage.scene === "lobby" && !!stage.code;
+  return (
+    // The entrance's page: black, because the logo is white, and a big QR.
+    <Page scene="lobby" stage={stage}>
+      <div class={`bs ${qr ? "with-side" : ""}`}>
+        <main class="bs-main">
+          <Start />
+          <div class="bs-now">
+            <div class="bs-now-title">{nowOn(stage)}</div>
+            <div class="bs-now-time">
+              {game?.turn && !game.reveal && (
+                <TurnView db={db} turn={game.turn} />
+              )}
+            </div>
+          </div>
+        </main>
+        {qr && (
+          <aside class="bs-side">
+            <div class="bs-qr" dangerouslySetInnerHTML={{ __html: props.qr }} />
+            <Code code={stage.code} />
+            <div class="bs-url">{props.address}</div>
+          </aside>
+        )}
         <footer class="bs-players">
           {seatsOf(stage).map(({ p, i }) => (
-            <div class={`bs-player ${answering === i ? "on" : ""}`} key={i}>
+            <div class="bs-player" key={i}>
+              <Photo src={photos[i]} />
               <div class="bs-pname">
                 <div class="bs-name">{p.name}</div>
-                <div class="bs-wild">
-                  {Array.from({ length: WILDCARDS }, (_, n) => (
-                    <i key={n} class={n < p.wildcardsUsed ? "spent" : ""} />
-                  ))}
-                </div>
               </div>
               <div class="bs-ptotal">{p.total}</div>
             </div>
           ))}
         </footer>
-      )}
+      </div>
+    </Page>
+  );
+}
+
+/** What part of the show it is, in words. */
+function nowOn(stage: Stage): string {
+  if (stage.scene === "game") return stage.game?.title ?? "";
+  if (stage.scene === "break") return stage.breakLabel;
+  if (stage.scene === "logo" || stage.scene === "lobby") return "";
+  return "Recompte final";
+}
+
+/** The whole projector, and inside it the part the admin says can be seen. */
+function Page(props: {
+  scene: SceneKind;
+  stage: Stage | null;
+  children: ComponentChildren;
+}) {
+  const fit = { ...NO_MARGINS, ...props.stage?.fit };
+  return (
+    <div
+      class={`bs-page scene-${props.scene}`}
+      style={{
+        // Padding in per cent is always of the width.
+        padding: `${fit.top}vh ${fit.right}vw ${fit.bottom}vh ${fit.left}vw`,
+        "--size": fit.text,
+      }}
+    >
+      <div class="bs-safe">
+        {props.children}
+        {props.stage?.guide && <div class="bs-guide" />}
+      </div>
+    </div>
+  );
+}
+
+function Photo(props: { src: string }) {
+  return props.src ? <img class="bs-photo" src={props.src} alt="" /> : null;
+}
+
+function Code(props: { code: string }) {
+  if (!props.code) return null;
+  return (
+    <div class="bs-code">
+      <small>Codi</small>
+      {props.code}
     </div>
   );
 }
@@ -222,48 +430,22 @@ function Backdrop(props: { name: string }) {
   );
 }
 
-function Lobby(props: {
-  stage: Stage;
-  qr: string;
-  url: string;
-  players: Record<string, Player>;
-}) {
-  const names = Object.entries(props.players).sort(
-    (a, b) => (a[1].joinedAt ?? 0) - (b[1].joinedAt ?? 0),
-  );
-  const newest = new Set(names.slice(-3).map(([id]) => id));
+/** The station's logo and the show's name: before, between and at the entrance. */
+function Start() {
   return (
-    <div class="bs-lobby">
-      <Backdrop name={props.stage.title} />
-      <Fit class="bs-lobby-left">
-        <div class="fit-word bs-logo">{props.stage.title || "EL DONUT"}</div>
-        <div class="bs-vs">
-          <span>{seatsOf(props.stage)[0]?.p.name}</span>
-          <i>vs</i>
-          <span>{seatsOf(props.stage)[1]?.p.name}</span>
-        </div>
-        <div class="bs-cloud">
-          {names.map(([id, p]) => (
-            <span key={id} class={newest.has(id) ? "new" : ""}>
-              {p.name}
-            </span>
-          ))}
-        </div>
-      </Fit>
-      <div class="bs-lobby-right">
-        <div class="bs-qr big" dangerouslySetInnerHTML={{ __html: props.qr }} />
-        <div class="bs-url big">{props.url.replace(/^https?:\/\//, "")}</div>
-        <div class="bs-count big">{names.length} persones connectades</div>
-      </div>
+    <div class="bs-start">
+      <img src={link("/assets/radio-mandra.png")} alt="Ràdio Mandra" />
+      <div class="bs-start-name">El Donut</div>
     </div>
   );
 }
 
 function GameView(props: {
   db: Db;
-  config: ReturnType<typeof loadConfig>;
+  config: AppConfig;
   game: StageGame;
   stage: Stage;
+  donut?: LiveMatch | null;
 }) {
   const { game, stage } = props;
   if (game.kind === "donut") {
@@ -272,6 +454,7 @@ function GameView(props: {
         <DonutBoard
           config={props.config}
           room={game.room}
+          still={props.donut}
           title={game.title}
           swapped={!!stage.swapSides}
         />
@@ -321,29 +504,27 @@ function GameView(props: {
               </div>
               <div class="bs-detail">{reveal.detail}</div>
               {reveal.blurb && <div class="bs-blurb">{reveal.blurb}</div>}
-              {reveal.chosen >= 0 && reveal.result === "correct" && (
-                <div class="bs-who">✓ {stage.players[reveal.chosen]?.name}</div>
-              )}
+              {reveal.who?.map((line) => (
+                <div class="bs-who" key={line}>
+                  ✓ {line}
+                </div>
+              ))}
             </div>
           ) : (
             <>
-              <div class={`bs-eq ${game.playing ? "on" : ""}`}>
+              <div class="bs-eq">
+                {/* One slow wave from left to right, taller in the middle. */}
                 {Array.from({ length: 16 }, (_, i) => (
                   <span
                     key={i}
-                    style={{ animationDelay: `${(i * 137) % 600}ms` }}
+                    style={{
+                      height: `${35 + 65 * Math.sin(((i + 0.5) / 16) * Math.PI)}%`,
+                      animationDelay: `${i * 0.2 - 3.2}s`,
+                    }}
                   />
                 ))}
               </div>
-              {game.buzzed >= 0 ? (
-                <div class="fit-word bs-buzz">
-                  🔔 {stage.players[game.buzzed]?.name}
-                </div>
-              ) : (
-                <div class="bs-def small">
-                  {game.playing ? "Escolteu…" : "Qui la sap?"}
-                </div>
-              )}
+              <div class="bs-def small">Qui la sap?</div>
             </>
           )}
         </Fit>
@@ -456,7 +637,11 @@ function AskView(props: {
       <Fit class="bs-ask-inner">
         <div class="bs-kicker">
           👥 PREGUNTA AL PÚBLIC
-          {who ? ` · COMODÍ ${deName(who).toUpperCase()}` : ""}
+          {/* The donut asks the room without spending a wildcard. */}
+          {who &&
+            (ask.kind === "word"
+              ? ` · ${who.toUpperCase()}`
+              : ` · COMODÍ ${deName(who).toUpperCase()}`)}
         </div>
         <div class="bs-heading">{ask.heading}</div>
         {ask.kind !== "song" && (
@@ -573,7 +758,7 @@ function Scores(props: { stage: Stage }) {
   );
 }
 
-function Winner(props: { stage: Stage }) {
+function Winner(props: { stage: Stage; photos: Photos }) {
   const { stage } = props;
   if (!stage.winnerRevealed) {
     return (
@@ -589,6 +774,7 @@ function Winner(props: { stage: Stage }) {
       <Confetti />
       <Fit class="bs-center">
         <div class="bs-kicker">{draw ? "" : "🏆 GUANYADOR"}</div>
+        {!draw && <Photo src={props.photos[stage.winner]} />}
         <div class="fit-word bs-huge win">{draw ? "EMPAT!" : p?.name}</div>
         <div class="bs-sub">
           {stage.players[0]?.name} {stage.players[0]?.total} ·{" "}

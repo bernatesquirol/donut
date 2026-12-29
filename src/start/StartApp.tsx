@@ -5,9 +5,11 @@ import { link } from "../router";
 import { publicWinners } from "../show/ask";
 import { copyClips, deleteClips } from "../show/audio";
 import { createDb, paths, type Db } from "../show/db";
+import { copyPhotos } from "../show/photos";
 import {
   listShows,
   loadShow,
+  openRun,
   saveControl,
   saveShow,
   type ShowSummary,
@@ -22,10 +24,11 @@ import {
 } from "../show/types";
 import { SAMPLE_POINTS, SAMPLE_PUBLIC, sampleShow, TRIAL_ID } from "./sample";
 
-type Pick = GameKind | "lobby" | "scores" | "winner" | "publicWinner";
+type Pick = GameKind | "logo" | "lobby" | "scores" | "winner" | "publicWinner";
 
 const PICKS: [Pick, string][] = [
-  ["lobby", "Inici · QR"],
+  ["lobby", "Entrada · QR"],
+  ["logo", "Logo"],
   ["spelling", GAME_LABEL.spelling],
   ["song", GAME_LABEL.song],
   ["quote", GAME_LABEL.quote],
@@ -36,18 +39,22 @@ const PICKS: [Pick, string][] = [
 ];
 
 const HOW: Record<Pick, string> = {
+  logo: "El que es veu abans de començar.",
   lobby: "Escriu un nom al mòbil i surt a la pantalla gran.",
   spelling:
     "Prem «Comodí del públic» als controls, respon amb el mòbil i mostra el resultat.",
-  song: "Posa la cançó, tria qui ha premut el polsador i marca què ha encertat.",
+  song: "Algú posa la cançó; marca què ha encertat cadascú, el títol, l'artista o tots dos.",
   quote: "Tria què respon el concursant, o pregunta-ho al públic.",
   donut:
-    "Clica els controls i fes servir les tecles que hi surten: Espai engega el temps, Enter és un encert i Tab canvia de concursant.",
+    "Clica els controls i fes servir les tecles que hi surten: P engega el temps, C és un encert, X un error i Espai és canvidemot.",
   scores: "La taula de punts, com surt al final.",
   winner: "El suspens, i el nom quan el mostres.",
   publicWinner:
     "El mateix per al públic. Si ningú no té punts, hi ha dos noms de mostra empatats.",
 };
+
+/** The trial's public is always in the same run. */
+const TRIAL_CODE = "PROVA";
 
 const SCREEN = "/screen?live.trial=on";
 const PHONE = "/join?live.trial=on";
@@ -142,6 +149,9 @@ export function StartApp() {
     if (!trial) trial = sampleShow();
     await saveShow(db, trial);
     if (source) {
+      await copyPhotos(real, id, db, trial.id).catch((err) =>
+        console.warn("[start] photos not copied", err),
+      );
       await copyClips(id, trial.id).catch((err) =>
         console.warn("[start] sounds not copied", err),
       );
@@ -265,6 +275,7 @@ async function dropCopies(db: Db): Promise<void> {
   for (const id of Object.keys(shows ?? {})) {
     if (!id.startsWith(COPY)) continue;
     await db.remove(paths.show(id));
+    await db.remove(paths.photos(id));
     dropDraft(id);
     await deleteClips(id).catch(() => undefined);
   }
@@ -286,33 +297,35 @@ async function place(db: Db, id: string, pick: Pick): Promise<void> {
   if (!show) throw new Error(`no trial ${id}`);
   const step = show.order.findIndex((item) => item.type === pick);
   const control: Control = {
-    ...newControl(show),
-    ...(pick === "lobby" ||
+    ...newControl(show, TRIAL_CODE),
+    ...(pick === "logo" ||
+    pick === "lobby" ||
     pick === "scores" ||
     pick === "winner" ||
     pick === "publicWinner"
-      ? { scene: pick, adjust: pick === "lobby" ? {} : samplePoints(show) }
+      ? {
+          scene: pick,
+          adjust: pick === "logo" || pick === "lobby" ? {} : samplePoints(show),
+        }
       : // A game can have been deleted from the trial's preparation.
         step >= 0 && { scene: "game", step }),
   };
-  await sampleTie(db, id, pick === "publicWinner");
+  await sampleTie(db, pick === "publicWinner");
   await saveControl(db, control);
-  await db.set(paths.current(), { showId: id, openedAt: Date.now() });
+  await openRun(db, id);
 }
 
 /** Two made-up people in a tie, only while that step is on and needs them. */
-async function sampleTie(
-  db: Db,
-  showId: string,
-  wanted: boolean,
-): Promise<void> {
+async function sampleTie(db: Db, wanted: boolean): Promise<void> {
   for (const id of Object.keys(SAMPLE_PUBLIC))
-    await db.remove(paths.player(showId, id));
+    await db.remove(paths.player(TRIAL_CODE, id));
   if (!wanted) return;
-  const players = await db.get<Record<string, Player>>(paths.players(showId));
+  const players = await db.get<Record<string, Player>>(
+    paths.players(TRIAL_CODE),
+  );
   if (publicWinners(players).length) return;
   for (const [id, name] of Object.entries(SAMPLE_PUBLIC))
-    await db.set(paths.player(showId, id), {
+    await db.set(paths.player(TRIAL_CODE, id), {
       name,
       joinedAt: Date.now(),
       points: 5,

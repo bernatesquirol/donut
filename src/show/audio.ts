@@ -97,33 +97,6 @@ export async function hasClips(
 }
 
 /**
- * Match dropped files to songs by name: "07 - Californication.mp3" goes to
- * the song titled Californication.
- */
-export function matchFiles<
-  T extends { id: string; title: string; artist: string },
->(files: File[], songs: T[]): { song: T; file: File }[] {
-  const norm = (s: string) =>
-    s
-      .normalize("NFD")
-      .replace(/\p{M}/gu, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "");
-  const out: { song: T; file: File }[] = [];
-  const used = new Set<File>();
-  for (const song of songs) {
-    const t = norm(song.title);
-    if (!t) continue;
-    const file = files.find((f) => !used.has(f) && norm(f.name).includes(t));
-    if (file) {
-      used.add(file);
-      out.push({ song, file });
-    }
-  }
-  return out;
-}
-
-/**
  * One clip on the admin's machine: play from the top, stop on its own after
  * the phase's seconds, or carry on if the admin wants more.
  */

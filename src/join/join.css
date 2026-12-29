@@ -30,7 +30,7 @@
   font-size: min(40px, 10vw);
   line-height: 1.1;
   font-family: var(--slab);
-  font-weight: 400;
+  font-weight: 700;
   color: var(--accent);
 }
 .ph-logo.small {
@@ -50,11 +50,27 @@
   -webkit-user-select: text;
   user-select: text;
 }
+.ph-code {
+  font-size: 34px;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+.ph-code::placeholder {
+  letter-spacing: 0;
+  text-transform: none;
+}
+.ph-wrong {
+  margin: 0;
+  color: var(--danger);
+  font-weight: 700;
+}
 .ph-go {
   font: inherit;
   font-size: 18px;
   font-family: var(--slab);
-  font-weight: 400;
+  font-weight: 700;
   padding: 14px 28px;
   clip-path: polygon(0 7%, 38% 0, 100% 5%, 99.2% 94%, 55% 100%, 0.7% 95%);
   border: none;
@@ -106,7 +122,7 @@
   font-size: 34px;
   line-height: 1;
   font-family: var(--slab);
-  font-weight: 400;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--gold);
 }
@@ -149,7 +165,7 @@
 }
 .ph-option b {
   font-family: var(--slab);
-  font-weight: 400;
+  font-weight: 700;
   margin-right: 10px;
 }
 .ph-option:active {

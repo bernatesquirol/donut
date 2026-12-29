@@ -1,18 +1,105 @@
-/* The big screen. Sized in viewport units so it fills any projector. */
+/* The big screen. The page is the whole projector; what is inside its margins
+   is `.bs-safe`, and everything is sized from that: cqw and cqh are per cent
+   of its sides, and --u one per cent of the shortest, times the text size the
+   admin has chosen. */
 
-.bs {
+.bs-page {
   position: relative;
+  box-sizing: border-box;
   height: 100dvh;
   overflow: hidden;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 19vw;
-  grid-template-rows: minmax(0, 1fr) auto;
-  grid-template-areas: "main side" "foot side";
   background: var(--bg);
   color: var(--text);
   font-family: var(--sans);
   font-weight: 500;
+}
+.bs-safe {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  container: safe / size;
+}
+.bs-guide {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  border: 4px dashed var(--danger);
+  box-sizing: border-box;
+}
+.bs {
+  --u: calc(1cqmin * var(--size, 1));
+  position: relative;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas: "main" "foot";
   overflow-wrap: break-word;
+}
+.bs.with-side {
+  grid-template-columns: minmax(0, 1fr) 19cqw;
+  grid-template-areas: "main side" "foot side";
+}
+
+/* The start and the entrance: the station's logo, which is white. */
+.bs-page:is(.scene-logo, .scene-lobby) {
+  background: #000;
+}
+/* Measured on its own, so that it is the same beside the strip. */
+.bs-start {
+  container-type: size;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+.bs-start img {
+  width: 86cqw;
+  max-height: 65cqh;
+  object-fit: contain;
+}
+.bs-start-name {
+  font-family: var(--slab);
+  font-weight: 700;
+  font-size: min(calc(10cqw * var(--size, 1)), 24cqh);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+/* The light screen: the prova and its clock under the logo. The clock's place
+   is kept when there is none, so that nothing jumps. */
+.bs-now {
+  flex: none;
+  padding: 0 3cqw 2cqh;
+  text-align: center;
+  color: #fff;
+}
+.bs-now-title {
+  min-height: 1.2em;
+  font-size: calc(6 * var(--u));
+  font-family: var(--slab);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.bs-now-time {
+  height: calc(10 * var(--u));
+}
+.bs-now .bs-turn {
+  margin-left: 0;
+}
+/* Everybody joins from here: the QR is seen from the last row. */
+@container safe (min-aspect-ratio: 1 / 1) {
+  .scene-lobby .bs.with-side {
+    grid-template-columns: minmax(0, 1fr) 28cqw;
+  }
+  .scene-lobby .bs-side .bs-qr {
+    width: min(100%, 48cqh);
+  }
 }
 
 /* A panel that shrinks what is in it until it fits. See Fit.tsx. */
@@ -41,32 +128,16 @@
 .fit-word.broken {
   overflow-wrap: anywhere;
 }
-.bs.scene-lobby,
-.bs.scene-winner,
-.bs.scene-publicWinner {
-  grid-template-columns: 1fr;
-  grid-template-areas: "main" "main";
-}
-.bs-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
 .bs-backdrop {
   position: absolute;
   z-index: 0;
   left: 50%;
   top: 50%;
-  width: 125vmin;
-  height: 125vmin;
-  margin: -62.5vmin;
+  width: 125cqmin;
+  height: 125cqmin;
+  margin: -62.5cqmin;
   fill: var(--backdrop);
   animation: turn 180s linear infinite;
-}
-.bs-lobby .bs-backdrop {
-  left: 26vw;
 }
 /* Red on lilac is the poster's, but not for letters this small. */
 .bs-backdrop ~ * .bs-kicker {
@@ -90,52 +161,49 @@
   grid-area: main;
   position: relative;
   min-height: 0;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
 }
 .bs-side {
   grid-area: side;
   border-left: 1px solid var(--line);
-  /* Room at the foot for the theme button. */
-  padding: 2vh 1.2vw 52px;
+  padding: 2cqh 1.2cqw;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 1vh;
+  gap: 1cqh;
   overflow: hidden;
   background: var(--side);
+}
+.bs-side,
+.bs-players {
+  position: relative;
+  z-index: 1;
 }
 .bs-players {
   grid-area: foot;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 1.5vw;
-  padding: 1.5vh 2vw 2vh;
+  gap: 1.5cqw;
+  padding: 1.5cqh 2cqw 2cqh;
 }
 
-.bs-logo {
-  font-size: calc(9vmin * var(--fit, 1));
-  font-family: var(--slab);
-  font-weight: 400;
-  color: var(--text);
-}
 .bs-sub {
-  font-size: 2.6vmin;
+  font-size: calc(2.6 * var(--u));
   color: var(--soft);
-  margin-top: 2vh;
+  margin-top: 2cqh;
 }
 .bs-kicker {
-  font-size: 2.6vmin;
+  font-size: calc(2.6 * var(--u));
   letter-spacing: 0.1em;
   font-stretch: 125%;
   font-weight: 800;
   color: var(--red);
 }
 .bs-huge {
-  font-size: calc(10vmin * var(--fit, 1));
+  font-size: calc((10 * var(--u)) * var(--fit, 1));
   font-family: var(--slab);
-  font-weight: 400;
+  font-weight: 700;
   line-height: 1.05;
   text-align: center;
 }
@@ -145,8 +213,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3vh;
-  padding: 4vh 4vw;
+  gap: 3cqh;
+  padding: 4cqh 4cqw;
   position: relative;
 }
 
@@ -156,40 +224,71 @@
   width: 100%;
   height: auto;
   display: block;
-  border-radius: 0.8vmin;
+  border-radius: calc(0.8 * var(--u));
 }
 .bs-url {
   text-align: center;
-  font-size: 1.9vmin;
+  font-size: calc(1.9 * var(--u));
   font-weight: 600;
   color: var(--soft);
   word-break: break-all;
 }
+.bs-code {
+  text-align: center;
+  font-size: calc(5.4 * var(--u));
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+/* Four letters, as wide as the strip at most. */
+.bs-side .bs-code {
+  font-size: min(calc(3.4 * var(--u)), 4cqw);
+}
+/* On a very wide screen it would leave no room for the table. */
+.bs-side .bs-qr {
+  width: min(100%, 40cqh);
+  margin: 0 auto;
+}
+.bs-code small {
+  display: block;
+  font-size: calc(1.9 * var(--u));
+  font-weight: 600;
+  letter-spacing: 0;
+}
 .bs-count {
   text-align: center;
-  font-size: 2.6vmin;
+  font-size: calc(2.6 * var(--u));
   font-weight: 800;
   color: var(--accent);
 }
 .bs-board {
-  margin: 1vh 0 0;
+  margin: 1cqh 0 0;
   padding: 0;
   list-style: none;
   counter-reset: pos;
-  font-size: 2.7vmin;
+  font-size: calc(2.7 * var(--u));
   font-weight: 700;
+  /* A row that does not fit whole goes to a second column, out of sight. */
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-flow: column wrap;
+  overflow: hidden;
 }
 .bs-board li {
+  box-sizing: border-box;
+  width: 100%;
   display: flex;
-  gap: 0.6vw;
-  padding: 0.6vh 0;
+  gap: 0.6cqw;
+  padding: 0.6cqh 0;
   border-top: 1px solid var(--line-soft);
   counter-increment: pos;
 }
 .bs-board li::before {
   content: counter(pos);
   color: var(--dim);
-  width: 3vmin;
+  width: calc(3 * var(--u));
 }
 .bs-board li span {
   flex: 1;
@@ -198,7 +297,7 @@
   white-space: nowrap;
 }
 .bs-board li i {
-  width: 2.2vmin;
+  width: calc(2.2 * var(--u));
   font-style: normal;
   text-align: center;
 }
@@ -215,20 +314,20 @@
   margin-top: auto;
   display: flex;
   flex-direction: column;
-  gap: 0.6vh;
+  gap: 0.6cqh;
 }
 .bs-arrival {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 2.4vmin;
+  font-size: calc(2.4 * var(--u));
   color: var(--accent);
   animation: arrive 7s ease forwards;
 }
 @keyframes arrive {
   0% {
     opacity: 0;
-    transform: translateX(3vw);
+    transform: translateX(3cqw);
   }
   8%,
   80% {
@@ -245,8 +344,8 @@
 .bs-player {
   display: flex;
   align-items: center;
-  gap: 1.5vw;
-  padding: 1.4vh 1.6vw;
+  gap: 1.5cqw;
+  padding: 1.4cqh 1.6cqw;
   background: var(--panel);
   clip-path: polygon(0 7%, 38% 0, 100% 5%, 99.2% 94%, 55% 100%, 0.7% 95%);
 }
@@ -257,12 +356,19 @@
   background: var(--text);
   color: var(--bg);
 }
+.bs-photo {
+  flex: none;
+  width: calc(11 * var(--u));
+  height: calc(11 * var(--u));
+  object-fit: cover;
+  border-radius: 50%;
+}
 .bs-pname {
   flex: 1;
   min-width: 0;
-  font-size: 3.4vmin;
+  font-size: calc(3.4 * var(--u));
   font-family: var(--slab);
-  font-weight: 400;
+  font-weight: 700;
 }
 .bs-name {
   overflow: hidden;
@@ -271,18 +377,18 @@
 }
 .bs-wild {
   display: flex;
-  gap: 1vmin;
-  margin-top: 1vmin;
+  gap: calc(1 * var(--u));
+  margin-top: calc(1 * var(--u));
 }
 .bs-wild i {
-  width: 4vmin;
-  height: 0.8vmin;
+  width: calc(4 * var(--u));
+  height: calc(0.8 * var(--u));
   background: var(--spare);
 }
 /* Spent: red, and only a trace of the dash that was there. */
 .bs-wild i.spent {
-  height: 0.3vmin;
-  margin-top: 0.25vmin;
+  height: calc(0.3 * var(--u));
+  margin-top: calc(0.25 * var(--u));
   background: var(--spent);
 }
 .bs-player.on .bs-wild i:not(.spent) {
@@ -292,73 +398,16 @@
   background: #e2323f;
 }
 .bs-ptotal {
-  font-size: 5vmin;
+  font-size: calc(5 * var(--u));
   font-family: var(--slab);
-  font-weight: 400;
-  min-width: 6vmin;
+  font-weight: 700;
+  min-width: calc(6 * var(--u));
   text-align: right;
 }
 
-/* --- lobby ----------------------------------------------------------------- */
-
-.bs-lobby {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr);
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  gap: 4vw;
-  padding: 6vh 5vw;
-  align-items: center;
-}
-.bs-lobby-left {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 4vh;
-}
-.bs-lobby .bs-logo {
-  text-align: left;
-  font-size: calc(13vmin * var(--fit, 1));
-}
-.bs-vs {
-  font-size: 5vmin;
-  font-family: var(--slab);
-  font-weight: 400;
-  display: flex;
-  gap: 2vw;
-  align-items: baseline;
-  flex-wrap: wrap;
-}
-.bs-vs i {
-  color: var(--text);
-  font-size: 3vmin;
-  font-style: normal;
-}
-.bs-cloud {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1vh 1vw;
-  max-height: 34vh;
-  overflow: hidden;
-}
-.bs-cloud span {
-  max-width: 100%;
-  box-sizing: border-box;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 2.6vmin;
-  padding: 0.6vh 1.2vw;
-  font-weight: 700;
-  background: var(--bg);
-  border: 0.25vmin solid var(--text);
-  animation: pop 0.5s ease;
-}
-.bs-cloud span.new {
-  background: var(--text);
-  color: var(--bg);
+.bs-center .bs-photo {
+  width: calc(34 * var(--u));
+  height: calc(34 * var(--u));
 }
 @keyframes pop {
   0% {
@@ -373,23 +422,6 @@
     opacity: 1;
   }
 }
-.bs-lobby-right {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2vh;
-}
-.bs-qr.big {
-  width: min(100%, 36vw, 58vh);
-}
-.bs-url.big {
-  font-size: 2.8vmin;
-  color: var(--text);
-}
-.bs-count.big {
-  font-size: 3.4vmin;
-}
-
 /* --- a game --------------------------------------------------------------- */
 
 .bs-game {
@@ -397,7 +429,7 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 3vh 3vw 1vh;
+  padding: 3cqh 3cqw 1cqh;
 }
 .bs-game.donut {
   padding: 0;
@@ -415,19 +447,19 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 2vw;
+  gap: 2cqw;
 }
 .bs-title {
   min-width: 0;
-  font-size: 4vmin;
+  font-size: calc(4 * var(--u));
   font-family: var(--slab);
-  font-weight: 400;
+  font-weight: 700;
   color: var(--accent);
   text-transform: uppercase;
 }
 .bs-heading {
   min-width: 0;
-  font-size: 2.4vmin;
+  font-size: calc(2.4 * var(--u));
   font-weight: 800;
   font-stretch: 115%;
   color: var(--soft);
@@ -438,31 +470,31 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3vh;
+  gap: 3cqh;
   text-align: center;
-  padding: 2vh 2vw;
+  padding: 2cqh 2cqw;
 }
 .bs-who {
-  font-size: 3vmin;
+  font-size: calc(3 * var(--u));
   font-family: var(--slab);
-  font-weight: 400;
+  font-weight: 700;
   color: var(--gold);
   text-transform: uppercase;
 }
 .bs-def {
-  font-size: 4.6vmin;
+  font-size: calc(4.6 * var(--u));
   line-height: 1.3;
   font-weight: 600;
-  max-width: 62vw;
+  max-width: 62cqw;
 }
 .bs-def.small {
-  font-size: 3vmin;
+  font-size: calc(3 * var(--u));
   color: var(--soft);
 }
 .bs-word {
-  font-size: calc(11vmin * var(--fit, 1));
+  font-size: calc((11 * var(--u)) * var(--fit, 1));
   font-family: var(--slab);
-  font-weight: 400;
+  font-weight: 700;
   animation: pop 0.5s ease;
 }
 .bs-word.correct {
@@ -472,83 +504,77 @@
   color: var(--danger);
 }
 .bs-mark {
-  margin-left: 2vw;
+  margin-left: 2cqw;
 }
 .bs-detail {
-  font-size: 4vmin;
+  font-size: calc(4 * var(--u));
   font-weight: 700;
 }
 .bs-blurb {
-  font-size: 2.8vmin;
+  font-size: calc(2.8 * var(--u));
   line-height: 1.4;
   color: var(--text-2);
-  max-width: 60vw;
+  max-width: 60cqw;
 }
 .bs-song {
   align-self: stretch;
   display: flex;
   flex-direction: column;
-  gap: 2.5vh;
+  gap: 2.5cqh;
   align-items: center;
-}
-.bs-buzz {
-  font-size: calc(8vmin * var(--fit, 1));
-  font-family: var(--slab);
-  font-weight: 400;
-  color: var(--gold);
-  animation: pop 0.4s ease;
 }
 .bs-eq {
   display: flex;
-  align-items: flex-end;
-  gap: 0.8vw;
-  height: 26vh;
+  align-items: center;
+  gap: 0.8cqw;
+  height: 26cqh;
 }
 .bs-eq span {
-  width: 2.2vw;
-  height: 8%;
+  width: 1.4cqw;
   background: var(--accent);
-  opacity: 0.35;
-}
-.bs-eq.on span {
-  opacity: 1;
-  animation: eq 0.55s ease-in-out infinite alternate;
+  transform: scaleY(0.6);
+  animation: eq 1.6s ease-in-out infinite alternate;
 }
 @keyframes eq {
-  0% {
-    height: 10%;
+  from {
+    transform: scaleY(0.3);
   }
-  100% {
-    height: 100%;
+  to {
+    transform: scaleY(0.9);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bs-eq span {
+    animation: none;
   }
 }
 .bs-quote {
-  font-size: 5vmin;
+  font-size: calc(5 * var(--u));
   font-weight: 600;
   line-height: 1.3;
-  max-width: 64vw;
+  max-width: 64cqw;
 }
 .bs-options {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 3vw;
+  gap: 3cqw;
 }
 .bs-option {
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
-  font-size: 3.8vmin;
+  font-size: calc(3.8 * var(--u));
   font-weight: 700;
-  padding: 2vh 3vw;
+  padding: 2cqh 3cqw;
   background: var(--text);
   color: var(--bg);
   clip-path: polygon(0 7%, 38% 0, 100% 5%, 99.2% 94%, 55% 100%, 0.7% 95%);
 }
 .bs-option b {
   font-family: var(--slab);
-  font-weight: 400;
-  margin-right: 1vw;
+  font-weight: 700;
+  margin-right: 1cqw;
 }
 .bs-option:nth-child(even) {
   clip-path: polygon(0.8% 0, 52% 6%, 99.5% 1%, 100% 95%, 68% 100%, 0 94%);
@@ -561,39 +587,39 @@
   font-weight: 500;
 }
 .bs-options.shown .bs-option.chosen {
-  text-decoration: line-through 0.5vmin var(--red);
+  text-decoration: line-through calc(0.5 * var(--u)) var(--red);
 }
 .bs-options.shown .bs-option.right {
   background: var(--text);
   color: var(--bg);
   font-weight: 900;
-  font-size: 4.4vmin;
+  font-size: calc(4.4 * var(--u));
   text-decoration: none;
 }
 .bs-marks {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 2vh 5vw;
+  gap: 2cqh 5cqw;
 }
 .bs-markrow {
   display: flex;
   flex-wrap: wrap;
   min-width: 0;
-  gap: 0.6vw;
+  gap: 0.6cqw;
   align-items: center;
-  font-size: 2.6vmin;
+  font-size: calc(2.6 * var(--u));
   font-weight: 700;
 }
 .bs-markrow span {
-  margin-right: 0.8vw;
+  margin-right: 0.8cqw;
   color: var(--soft);
 }
 /* Scraps of the donut's paper; a resolved one changes paper. */
 .bs-paper {
   flex: none;
-  width: 5vmin;
-  height: 5vmin;
+  width: calc(5 * var(--u));
+  height: calc(5 * var(--u));
   overflow: visible;
   fill: var(--lilac);
 }
@@ -637,22 +663,22 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3vh;
+  gap: 3cqh;
   text-align: center;
-  padding: 4vh 4vw;
+  padding: 4cqh 4cqw;
 }
 .bs-ask-prompt {
-  font-size: 4.4vmin;
+  font-size: calc(4.4 * var(--u));
   line-height: 1.3;
   font-weight: 600;
 }
 .bs-turn {
   white-space: nowrap;
   margin-left: auto;
-  font-size: 9vmin;
+  font-size: calc(9 * var(--u));
   line-height: 1;
   font-family: var(--slab);
-  font-weight: 400;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--gold);
 }
@@ -663,10 +689,10 @@
   color: var(--dim);
 }
 .bs-clock {
-  font-size: 14vmin;
+  font-size: calc(14 * var(--u));
   line-height: 1;
   font-family: var(--slab);
-  font-weight: 400;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--gold);
 }
@@ -674,12 +700,12 @@
   color: var(--danger);
 }
 .bs-ask-live {
-  font-size: 3.2vmin;
+  font-size: calc(3.2 * var(--u));
   color: var(--soft);
 }
 .bs-ask-live b {
   color: var(--text);
-  font-size: 5vmin;
+  font-size: calc(5 * var(--u));
 }
 .pulse {
   color: var(--danger);
@@ -691,14 +717,14 @@
   }
 }
 .bs-bars {
-  width: 56vw;
+  width: 56cqw;
   display: flex;
   flex-direction: column;
-  gap: 2vh;
+  gap: 2cqh;
 }
 .bs-bar {
   position: relative;
-  min-height: 8vh;
+  min-height: 8cqh;
   clip-path: polygon(0 7%, 38% 0, 100% 5%, 99.2% 94%, 55% 100%, 0.7% 95%);
   background: var(--panel-2);
   overflow: hidden;
@@ -719,15 +745,15 @@
 }
 .bs-bar.right :is(.label, .pct) {
   font-weight: 900;
-  font-size: 4vmin;
+  font-size: calc(4 * var(--u));
 }
 .bs-bar .label,
 .bs-bar .pct {
   position: relative;
   z-index: 1;
-  font-size: 3.4vmin;
+  font-size: calc(3.4 * var(--u));
   font-weight: 600;
-  padding: 0 2vw;
+  padding: 0 2cqw;
 }
 .bs-bar .pct {
   white-space: nowrap;
@@ -742,7 +768,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2vh;
+  gap: 2cqh;
 }
 .bs-top {
   list-style: none;
@@ -751,14 +777,14 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 1vh 1vw;
-  font-size: 2.4vmin;
+  gap: 1cqh 1cqw;
+  font-size: calc(2.4 * var(--u));
 }
 .bs-top li {
   max-width: 100%;
   box-sizing: border-box;
-  padding: 0.8vh 1.4vw;
-  border: 0.2vmin solid var(--control-line);
+  padding: 0.8cqh 1.4cqw;
+  border: calc(0.2 * var(--u)) solid var(--control-line);
   font-weight: 500;
 }
 .bs-top li.right {
@@ -770,7 +796,7 @@
 
 /* Before the reveal: bigger, and no colour that gives anything away. */
 .bs-top.votes {
-  font-size: 3.6vmin;
+  font-size: calc(3.6 * var(--u));
 }
 .bs-top.votes li {
   border-color: var(--control-line);
@@ -787,18 +813,18 @@
 
 .bs-table {
   border-collapse: collapse;
-  font-size: 3.6vmin;
-  min-width: 56vw;
+  font-size: calc(3.6 * var(--u));
+  min-width: 56cqw;
 }
 .bs-table th {
-  font-size: 3.4vmin;
+  font-size: calc(3.4 * var(--u));
   font-family: var(--slab);
-  font-weight: 400;
-  padding: 1.5vh 2vw;
+  font-weight: 700;
+  padding: 1.5cqh 2cqw;
   color: var(--gold);
 }
 .bs-table td {
-  padding: 1.4vh 2vw;
+  padding: 1.4cqh 2cqw;
   border-top: 1px solid var(--line);
   text-align: center;
 }
@@ -807,17 +833,17 @@
   color: var(--soft);
 }
 .bs-table tr.total td {
-  font-size: 5vmin;
+  font-size: calc(5 * var(--u));
   font-family: var(--slab);
-  font-weight: 400;
+  font-weight: 700;
   color: var(--accent);
-  border-top: 0.4vmin solid var(--accent);
+  border-top: calc(0.4 * var(--u)) solid var(--accent);
 }
 .suspense {
   animation: blink 1.4s infinite;
 }
 .bs-huge.win {
-  font-size: calc(16vmin * var(--fit, 1));
+  font-size: calc((16 * var(--u)) * var(--fit, 1));
   color: var(--gold);
   animation: pop 0.8s ease;
 }
@@ -825,17 +851,17 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 2vmin 6vmin;
-  max-width: 88vw;
-  font-size: 11vmin;
+  gap: calc(2 * var(--u)) calc(6 * var(--u));
+  max-width: 88cqw;
+  font-size: calc(11 * var(--u));
   font-family: var(--slab);
-  font-weight: 400;
+  font-weight: 700;
   line-height: 1.1;
   color: var(--gold);
   animation: pop 0.8s ease;
 }
 .bs-tied.many {
-  font-size: 7vmin;
+  font-size: calc(7 * var(--u));
 }
 .bs-tied span {
   max-width: 100%;
@@ -852,13 +878,62 @@
 }
 .confetti i {
   position: absolute;
-  top: -5vh;
-  width: 1.2vmin;
-  height: 2vmin;
+  top: -5cqh;
+  width: calc(1.2 * var(--u));
+  height: calc(2 * var(--u));
   animation: fall 3.5s linear infinite;
 }
 @keyframes fall {
   to {
-    transform: translateY(110vh) rotate(720deg);
+    transform: translateY(110cqh) rotate(720deg);
+  }
+}
+
+/* Taller than wide: what was beside goes underneath. */
+@container safe (max-aspect-ratio: 1 / 1) {
+  .bs.with-side {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 24cqh auto;
+    grid-template-areas: "main" "side" "foot";
+  }
+  .bs-side {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    gap: 1cqh 3cqw;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .bs-side .bs-qr {
+    grid-row: 1 / 4;
+    width: 20cqh;
+    max-width: 36cqw;
+    margin: 0;
+  }
+  .bs-side .bs-board {
+    grid-column: 3;
+    grid-row: 1 / 4;
+    margin: 0;
+    overflow: hidden;
+  }
+  .bs-side :is(.bs-code, .bs-url, .bs-count) {
+    grid-column: 2;
+    max-width: 22cqw;
+  }
+  .bs-side .bs-code {
+    font-size: 5cqw;
+  }
+  .bs-side .bs-arrivals {
+    display: none;
+  }
+  .bs-def,
+  .bs-quote,
+  .bs-blurb {
+    max-width: 90cqw;
+  }
+  .bs-bars,
+  .bs-table {
+    width: 88cqw;
+    min-width: 0;
   }
 }

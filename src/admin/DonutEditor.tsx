@@ -4,7 +4,7 @@ import { Preview } from "../creator/Preview";
 import { ALPHABET, boardProgress, newEntry, type Entry } from "../doc/types";
 import type { SceneTap } from "../game/Scene";
 import { SCHEMAS } from "../show/schema";
-import type { DonutGame } from "../show/types";
+import { DONUT_SECONDS, type DonutGame } from "../show/types";
 import { Field, ItemsEditor } from "./ItemsEditor";
 
 interface Open {
@@ -97,7 +97,7 @@ export function DonutEditor(props: {
             min={10}
             value={props.seconds}
             onChange={(e) =>
-              props.onSeconds(Number(e.currentTarget.value) || 180)
+              props.onSeconds(Number(e.currentTarget.value) || DONUT_SECONDS)
             }
           />
         </label>

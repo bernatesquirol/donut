@@ -9,9 +9,9 @@ import type { Match } from "./match";
  * has drifted from the code is worse than none.
  *
  * The layout assumes a host with one hand on the keyboard and their eyes on
- * the contestant: the three rulings are the three keys you can find without
- * looking (space, enter, backspace), and everything destructive is a letter
- * you have to aim for.
+ * the contestant: the rulings are where you can find them without looking —
+ * the left and right arrows and the space bar — and everything destructive is
+ * a letter you have to aim for.
  *
  * How many wrong answers a turn survives is `config.game.strikes`, not
  * something the keyboard decides — the host rules on the answer and the rules
@@ -59,34 +59,34 @@ export interface Binding {
 
 export const BINDINGS: Binding[] = [
   {
-    keys: [" "],
-    label: "ESPAI",
-    description: "engega o atura el temps",
-    run: ({ match }) => match.toggleClock(),
-  },
-  {
-    keys: ["Enter"],
-    label: "ENTER",
-    description: "encert: suma i el temps continua",
+    keys: ["c", "ArrowLeft", "Enter"],
+    label: "C  ←",
+    description: "correcte: suma i el temps continua",
     run: ({ match }) => match.markCorrect(),
   },
   {
-    keys: ["Backspace"],
-    label: "RETROCÉS",
-    description: "error: atura el temps i passa el torn",
+    keys: ["x", "ArrowRight", "Backspace"],
+    label: "X  →",
+    description: "incorrecte: atura el temps i passa el torn",
     describe: ({ game }) =>
       game.strikes >= 100
-        ? "error: el torn continua"
+        ? "incorrecte: el torn continua"
         : game.strikes > 1
-          ? `error: ${game.strikes} en un mateix torn el passen`
-          : "error: atura el temps i passa el torn",
+          ? `incorrecte: ${game.strikes} en un mateix torn el passen`
+          : "incorrecte: atura el temps i passa el torn",
     run: ({ match }) => match.markWrong(),
+  },
+  {
+    keys: [" "],
+    label: "ESPAI",
+    description: "canvidemot: canvia el torn i la lletra tornarà a sortir",
+    run: ({ match }) => match.pass(),
   },
   {
     keys: ["p"],
     label: "P",
-    description: "passa: canvia el torn i la lletra tornarà a sortir",
-    run: ({ match }) => match.pass(),
+    description: "engega o atura el temps",
+    run: ({ match }) => match.toggleClock(),
   },
   {
     keys: ["Tab"],
@@ -95,14 +95,14 @@ export const BINDINGS: Binding[] = [
     run: ({ match }) => match.switchSeat(),
   },
   {
-    keys: ["ArrowRight"],
-    label: "→",
+    keys: ["ArrowDown"],
+    label: "↓",
     description: "lletra següent, sense puntuar",
     run: ({ match }) => match.step(1),
   },
   {
-    keys: ["ArrowLeft"],
-    label: "←",
+    keys: ["ArrowUp"],
+    label: "↑",
     description: "lletra anterior, sense puntuar",
     run: ({ match }) => match.step(-1),
   },
@@ -211,6 +211,8 @@ export function bindKeyboard(host: ControlHost): () => void {
     // Space scrolls, backspace navigates back, tab moves focus — all three
     // would be a disaster mid-round.
     e.preventDefault();
+    // A key held down is one ruling, not a dozen.
+    if (e.repeat) return;
     binding.run(host);
   }
 

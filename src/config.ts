@@ -22,9 +22,9 @@ export const DEFAULT_CONFIG = {
    */
   theme: {
     /** The big screen. */
-    screen: "light",
+    screen: "dark",
     /** Preparing and running the show, donut included. */
-    admin: "light",
+    admin: "dark",
     /** The public's phones. */
     join: "dark",
     /** The host's console, the contestants' screens, the creator, `/view`. */

@@ -1,8 +1,9 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { loadConfig } from "../config";
 import { useCountdown } from "../show/countdown";
 import { createDb, paths } from "../show/db";
-import { followStage } from "../show/store";
+import { cleanCode, followStage } from "../show/store";
 import type { Db } from "../show/db";
 import type { Answer, Player, Stage, StageAsk } from "../show/types";
 import { CatKeyboard } from "./CatKeyboard";
@@ -20,31 +21,33 @@ function myId(): string {
   return id;
 }
 
+const codeInLink = () =>
+  cleanCode(new URLSearchParams(location.search).get("codi") ?? "");
+
+/** Keep the code in the address, so that a reload carries on. */
+function putCodeInLink(code: string): void {
+  const url = new URL(location.href);
+  if (code) url.searchParams.set("codi", code);
+  else url.searchParams.delete("codi");
+  history.replaceState(null, "", url);
+}
+
 /**
  * Route `/join`: a phone in the audience.
  *
- * Pick a name, then wait. When a contestant uses the public wildcard (or the
- * donut's clock is stopped for the room), the question appears here; answer
- * before the admin closes it. Points go to the name, and the big screen keeps
- * the table.
- *
- * Who you are lives in this phone's localStorage (an id and the name), and
- * your points live in the database under that id, so a reload, a dead
- * battery or a lost connection gives you back the same name and score.
+ * First the code on the big screen, which the QR brings along. Every run of a
+ * session has its own, so when the admin starts again this phone is asked for
+ * the new one, and comes in as somebody new.
  */
 export function JoinApp() {
   const config = useMemo(loadConfig, []);
   const db = useMemo(() => createDb(config), []);
-  const pid = useMemo(myId, []);
   const [stage, setStage] = useState<Stage | null>(null);
   const [waiting, setWaiting] = useState(true);
-  /** undefined while it loads: never show the name form before we know. */
-  const [me, setMe] = useState<Player | null | undefined>(undefined);
+  const [entered, setEntered] = useState(codeInLink);
+  /** The run this phone was in, to say why it is asked again. */
+  const [was, setWas] = useState("");
   const connected = useConnection(db);
-  const [name, setName] = useState(
-    () => localStorage.getItem("donut.name") ?? "",
-  );
-  const [mine, setMine] = useState<Answer | null>(null);
 
   useEffect(
     () =>
@@ -55,44 +58,19 @@ export function JoinApp() {
     [],
   );
 
-  const showId = stage?.showId ?? "";
+  const now = stage?.code ?? "";
+  // The trial is one browser's: nothing to tell apart.
+  const code = config.live.trial ? now : entered;
+  const inside = !!now && code === now;
   useEffect(() => {
-    setMe(undefined);
-    if (!showId) return;
-    return db.on<Player>(paths.player(showId, pid), setMe);
-  }, [showId]);
-
-  const askId = stage?.ask?.id ?? "";
-  useEffect(() => {
-    setMine(null);
-    if (!showId || !askId) return;
-    return db.on<Answer>(paths.answer(showId, askId, pid), setMine);
-  }, [showId, askId]);
-
-  async function join(as = name): Promise<void> {
-    const clean = as.trim().slice(0, 24);
-    if (!clean || !showId) return;
-    if (as === name) localStorage.setItem("donut.name", clean);
-    // An update, not a set: whatever points this id already has stay.
-    await db.update(paths.player(showId, pid), {
-      name: clean,
-      joinedAt: Date.now(),
-    });
-  }
-
-  // On the start page's trial, a phone stuck on the name form follows nothing
-  // and looks broken. The name is only asked for where joining is the point.
-  const scene = stage?.scene;
-  useEffect(() => {
-    if (config.live.trial && me === null && scene && scene !== "lobby")
-      void join(name.trim() || "Públic");
-  }, [me, scene]);
+    if (inside) setWas(now);
+  }, [inside, now]);
 
   const banner = !connected && (
     <div class="ph-offline">Sense connexió — reconnectant…</div>
   );
 
-  if (waiting || (stage && me === undefined)) {
+  if (waiting) {
     return (
       <div class="ph ph-center">
         {banner}
@@ -100,12 +78,149 @@ export function JoinApp() {
       </div>
     );
   }
-  if (!stage) {
+  if (!stage || !now) {
     return (
       <div class="ph ph-center">
         {banner}
         <div class="ph-logo">EL DONUT</div>
         <p>Encara no hi ha cap sessió oberta. Deixa aquesta pàgina oberta.</p>
+      </div>
+    );
+  }
+  if (!inside) {
+    return (
+      <CodeForm
+        banner={banner}
+        title={stage.title}
+        // A finished run's code, from this phone or from an old link.
+        ended={!!code && (code === was || code === codeInLink())}
+        onCode={(typed) => {
+          if (typed !== now) return false;
+          putCodeInLink(typed);
+          setEntered(typed);
+          return true;
+        }}
+      />
+    );
+  }
+  return (
+    <Room
+      key={now}
+      db={db}
+      trial={config.live.trial}
+      stage={stage}
+      banner={banner}
+    />
+  );
+}
+
+function CodeForm(props: {
+  banner: ComponentChildren;
+  title: string;
+  ended: boolean;
+  /** False when it is not the one. */
+  onCode: (code: string) => boolean;
+}) {
+  const [text, setText] = useState("");
+  const [wrong, setWrong] = useState(false);
+  const code = cleanCode(text);
+  const send = () => {
+    if (code) setWrong(!props.onCode(code));
+  };
+  return (
+    <div class="ph ph-center">
+      {props.banner}
+      <div class="ph-logo">{props.title || "EL DONUT"}</div>
+      <p>
+        {props.ended
+          ? "La sessió ha tornat a començar. Escriu el codi nou que surt a la pantalla."
+          : "Escriu el codi que surt a la pantalla."}
+      </p>
+      <input
+        class="ph-name ph-code"
+        type="text"
+        maxLength={8}
+        value={text}
+        autoComplete="off"
+        autoCapitalize="characters"
+        autoCorrect="off"
+        spellcheck={false}
+        placeholder="Codi"
+        aria-label="Codi"
+        onInput={(e) => {
+          setText(e.currentTarget.value);
+          setWrong(false);
+        }}
+        onKeyDown={(e) => e.key === "Enter" && send()}
+      />
+      {wrong && (
+        <p class="ph-wrong" role="alert">
+          Aquest codi no és el d'ara. Mira'l bé a la pantalla.
+        </p>
+      )}
+      <button class="ph-go" disabled={!code} onClick={send}>
+        Continua
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Inside a run: pick a name, then wait. When a contestant uses the public
+ * wildcard (or the donut's clock is stopped for the room), the question
+ * appears here; answer before the admin closes it. Points go to the name, and
+ * the big screen keeps the table.
+ *
+ * Who you are is an id in this phone's localStorage, and your name and points
+ * live in the database under the run's code and that id, so a reload, a dead
+ * battery or a lost connection gives you back the same name and score.
+ */
+function Room(props: {
+  db: Db;
+  trial: boolean;
+  stage: Stage;
+  banner: ComponentChildren;
+}) {
+  const { db, trial, stage, banner } = props;
+  const { code } = stage;
+  const pid = useMemo(myId, []);
+  /** undefined while it loads: never show the name form before we know. */
+  const [me, setMe] = useState<Player | null | undefined>(undefined);
+  const [name, setName] = useState("");
+  const [mine, setMine] = useState<Answer | null>(null);
+
+  useEffect(() => db.on<Player>(paths.player(code, pid), setMe), []);
+
+  const askId = stage.ask?.id ?? "";
+  useEffect(() => {
+    setMine(null);
+    if (!askId) return;
+    return db.on<Answer>(paths.answer(code, askId, pid), setMine);
+  }, [askId]);
+
+  async function join(as = name): Promise<void> {
+    const clean = as.trim().slice(0, 24);
+    if (!clean) return;
+    // An update, not a set: whatever points this id already has stay.
+    await db.update(paths.player(code, pid), {
+      name: clean,
+      joinedAt: Date.now(),
+    });
+  }
+
+  // On the start page's trial, a phone stuck on the name form follows nothing
+  // and looks broken. The name is only asked for where joining is the point.
+  const { scene } = stage;
+  useEffect(() => {
+    if (trial && me === null && scene !== "lobby" && scene !== "logo")
+      void join(name.trim() || "Públic");
+  }, [me, scene]);
+
+  if (me === undefined) {
+    return (
+      <div class="ph ph-center">
+        {banner}
+        Connectant…
       </div>
     );
   }
@@ -164,7 +279,7 @@ export function JoinApp() {
           stage={stage}
           mine={mine}
           onSend={(a) =>
-            db.set(paths.answer(showId, ask.id, pid), {
+            db.set(paths.answer(code, ask.id, pid), {
               ...a,
               name: me.name,
               at: Date.now(),

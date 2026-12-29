@@ -1,15 +1,24 @@
-/* The poster's lettering. The canvas uses it too: see src/theme.ts. */
+/* American Typewriter is a licensed font, so its file is not in the repository:
+   see fonts/README.md. Cutive stands in for it where it is missing. The canvas
+   loads them in src/theme.ts. */
 @font-face {
-    font-family: "Holtwood One SC";
-    src: url("fonts/holtwood.woff2") format("woff2");
+    font-family: "American Typewriter";
+    src: url("fonts/american-typewriter.ttf") format("truetype"),
+        local("American Typewriter"), local("AmericanTypewriter");
     font-display: swap;
 }
 @font-face {
-    font-family: "Holtwood One SC";
-    src: url("fonts/holtwood-ext.woff2") format("woff2");
+    font-family: "Cutive";
+    src: url("fonts/cutive.woff2") format("woff2");
+    font-display: swap;
+}
+@font-face {
+    font-family: "Cutive";
+    src: url("fonts/cutive-ext.woff2") format("woff2");
     font-display: swap;
     unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+1E00-1EFF;
 }
+/* For the pages one works in: see src/screens.css. */
 @font-face {
     font-family: "Archivo";
     src: url("fonts/archivo.woff2") format("woff2");
@@ -28,6 +37,9 @@
 
 /* Every colour of the DOM screens. The donut's own are in src/theme.ts. */
 :root {
+    --sans: "American Typewriter", Cutive, "Courier New", serif;
+    /* Loud: letters, names, numbers. The same one, in bold. */
+    --slab: var(--sans);
     color-scheme: dark;
     --bg: #0b0d11;
     --bg-glow: #151b26;
@@ -106,8 +118,6 @@
    greys to read: a tired projector cannot tell them apart. What the admin
    sees keeps the colours above. */
 :root:is([data-site="screen"], [data-site="join"]) {
-    --sans: Archivo, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    --slab: "Holtwood One SC", "Alfa Slab One", Rockwell, Georgia, serif;
     --lilac: #a9abc8;
     --on-lilac: #131118;
     --red: #ff8d92;
@@ -139,6 +149,12 @@
     --key: #34303f;
     --key-accent: #4a4a6b;
     --bar-right: #5a5c86;
+}
+/* Black, so that a projector gives no light where there is nothing. The canvas
+   has the same in src/themeSwitch.ts. */
+:root[data-site="screen"] {
+    --bg: #000000;
+    --bg-glow: #000000;
 }
 :root[data-theme="light"]:is([data-site="screen"], [data-site="join"]) {
     --red: #c20f1e;
@@ -179,7 +195,7 @@ html, body {
     color: var(--text);
     background-color: var(--bg);
     overscroll-behavior: none;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--sans);
 }
 
 #app {
@@ -269,9 +285,10 @@ button.theme-button svg {
     top: 9px;
     bottom: auto;
 }
-/* The room is looking at this one: there, but quiet. */
+/* The room is looking at this one, and there is a score under it: it only
+   shows when the pointer gets to its corner. */
 :root[data-site="screen"] .theme-button {
-    opacity: 0.4;
+    opacity: 0;
 }
 :root[data-site="screen"] .theme-button:is(:hover, :focus-visible) {
     opacity: 1;

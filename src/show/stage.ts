@@ -1,3 +1,4 @@
+import { isPlayable } from "../doc/types";
 import {
   GAME_LABEL,
   gamesOf,
@@ -28,8 +29,11 @@ export function gamePoints(game: GameItem, control: Control): [number, number] {
     });
   } else if (game.type === "song" && p.type === "song") {
     for (const r of p.results) {
-      if (!r || r.seat < 0 || !r.title) continue;
-      pts[r.seat] += game.points + (r.artist ? game.artistPoints : 0);
+      if (!r) continue;
+      for (const seat of [0, 1]) {
+        if (r.title[seat]) pts[seat] += game.points;
+        if (r.artist[seat]) pts[seat] += game.artistPoints;
+      }
     }
   } else if (game.type === "quote" && p.type === "quote") {
     game.items.forEach((item, i) => {
@@ -43,6 +47,23 @@ export function gamePoints(game: GameItem, control: Control): [number, number] {
 
   const adj = control.adjust[game.id] ?? [0, 0];
   return [pts[0] + adj[0], pts[1] + adj[1]];
+}
+
+/** The most points each contestant can get in a prova. */
+export function maxPoints(game: GameItem): [number, number] {
+  if (game.type === "song") {
+    const all = game.items.length * (game.points + game.artistPoints);
+    return [all, all];
+  }
+  if (game.type === "donut") {
+    const of = (seat: number) =>
+      (game.doc.boards[seat]?.entries.filter(isPlayable).length ?? 0) *
+      game.points;
+    return [of(0), of(1)];
+  }
+  const of = (seat: number) =>
+    game.items.filter((it) => it.seat === seat).length * game.points;
+  return [of(0), of(1)];
 }
 
 export function totals(show: Show, control: Control): [number, number] {
@@ -72,7 +93,11 @@ function marksOf(game: GameItem, control: Control): [Mark[], Mark[]] {
   return out;
 }
 
-function stageGame(game: GameItem, control: Control): StageGame {
+function stageGame(
+  game: GameItem,
+  control: Control,
+  players: [string, string],
+): StageGame {
   const turn = turnOf(game, control);
   const base: StageGame = {
     kind: game.type,
@@ -81,8 +106,6 @@ function stageGame(game: GameItem, control: Control): StageGame {
     seat: -1,
     text: "",
     options: [],
-    playing: false,
-    buzzed: -1,
     marks: marksOf(game, control),
     reveal: null,
     room: "",
@@ -118,22 +141,25 @@ function stageGame(game: GameItem, control: Control): StageGame {
     const phase = phases.indexOf(item.seconds);
     const inPhase = game.items.filter((s) => s.seconds === item.seconds);
     const r = p.results[p.index];
+    const who = players.flatMap((name, seat) => {
+      const got = [r?.title[seat] && "títol", r?.artist[seat] && "artista"];
+      const what = got.filter(Boolean).join(" + ");
+      return what ? [`${name}: ${what}`] : [];
+    });
     return {
       ...base,
       heading: `FASE ${phase + 1} · ${item.seconds} SEGON${item.seconds === 1 ? "" : "S"} · CANÇÓ ${
         inPhase.indexOf(item) + 1
       } DE ${inPhase.length}`,
-      seat: p.buzzed,
-      buzzed: p.buzzed,
-      playing: p.playing,
       reveal: p.revealed
         ? {
             answer: item.title,
             detail: [item.artist, item.year].filter(Boolean).join(" · "),
             blurb: item.blurb,
-            result: !r || r.seat < 0 ? "wrong" : r.title ? "correct" : "wrong",
+            result: who.length ? "correct" : "wrong",
             correct: -1,
-            chosen: r?.seat ?? -1,
+            chosen: -1,
+            who,
           }
         : null,
     };
@@ -180,15 +206,20 @@ export function stageOf(show: Show, control: Control, rev: number): Stage {
   const t = totals(show, control);
   const item = show.order[control.step];
   const game =
-    control.scene === "game" && isGame(item) ? stageGame(item, control) : null;
+    control.scene === "game" && isGame(item)
+      ? stageGame(item, control, show.players)
+      : null;
   const ask = control.ask;
 
   return {
     rev,
     showId: show.id,
+    code: control.code,
     title: show.title,
     scene: control.scene,
     swapSides: !!show.settings.swapSides,
+    light: !!show.settings.lightScreen,
+    fit: show.settings.screen,
     players: show.players.map((name, i) => ({
       name,
       total: t[i],
