@@ -45,8 +45,8 @@ const SIDES: [Side, string][] = [
   ["left", "Esquerra"],
   ["right", "Dreta"],
 ];
-/** Per cent. Past this there is more margin than screen. */
-const MAX_MARGIN = 25;
+/** Per cent, on each side: with both at the most, a tenth of the screen is left. */
+const MAX_MARGIN = 45;
 
 /**
  * The admin's third mode: fitting the big screen to the one in the room.
