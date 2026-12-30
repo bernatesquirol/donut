@@ -69,7 +69,7 @@ export const NO_MARGINS: ScreenFit = {
   text: 1,
 };
 
-export type CueId = "correct" | "wrong" | "warning" | "timeup";
+export type CueId = "correct" | "wrong" | "warning" | "timeup" | "applause";
 
 /** A file, if there is one, is in the admin's browser like the songs'. */
 export interface CueSound {

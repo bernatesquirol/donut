@@ -1,8 +1,8 @@
 /**
  * The song clips that are files, kept in the admin's browser.
  *
- * Only the admin's machine plays sound — it is the one plugged into the desk —
- * so the files never need to leave it. They go into IndexedDB during
+ * Only admin pages play sound, and a file only on the machine it was loaded on:
+ * another admin's hears the built-in sound instead. They go into IndexedDB during
  * preparation, keyed by show and song, and survive reloads. Changing machine
  * on the day means loading them again in the preparation screen.
  */
@@ -38,13 +38,18 @@ export interface StoredClip {
   blob: Blob;
 }
 
-export function saveClip(
+/** Fired on `window` when a clip is loaded or taken away in this page. */
+export const CLIPS_EVENT = "donut-clips";
+const announce = () => window.dispatchEvent(new Event(CLIPS_EVENT));
+
+export async function saveClip(
   showId: string,
   songId: string,
   file: File,
-): Promise<IDBValidKey> {
+): Promise<void> {
   const value: StoredClip = { name: file.name, blob: file };
-  return tx("readwrite", (s) => s.put(value, clipKey(showId, songId)));
+  await tx("readwrite", (s) => s.put(value, clipKey(showId, songId)));
+  announce();
 }
 
 export function loadClip(
@@ -57,11 +62,15 @@ export function loadClip(
   );
 }
 
-export function deleteClip(showId: string, songId: string): Promise<undefined> {
-  return tx(
+export async function deleteClip(
+  showId: string,
+  songId: string,
+): Promise<void> {
+  await tx(
     "readwrite",
     (s) => s.delete(clipKey(showId, songId)) as IDBRequest<undefined>,
   );
+  announce();
 }
 
 const clipsOf = (showId: string) =>

@@ -1,7 +1,7 @@
 import type { MatchEvent } from "./match";
 
-/** Every noise there is: the match's own, and the show's warning. */
-export type Cue = MatchEvent | "warning";
+/** Every noise there is: the match's own, the show's warning and its claps. */
+export type Cue = MatchEvent | "warning" | "applause";
 
 /**
  * The cues, synthesised rather than loaded.
@@ -140,6 +140,9 @@ export class Sfx {
         this.blip({ from: 1047, to: 1047, dur: 0.16, gain: 0.8 });
         this.blip({ from: 1047, to: 1047, dur: 0.24, at: 0.22, gain: 0.8 });
         break;
+      case "applause":
+        this.claps();
+        break;
       case "timeup":
         for (let i = 0; i < 3; i++) {
           this.blip({
@@ -165,6 +168,47 @@ export class Sfx {
         );
         break;
     }
+  }
+
+  /** A room clapping: hundreds of short bursts of noise that swell and thin out. */
+  private claps(): void {
+    const ctx = this.ctx;
+    const master = this.master;
+    if (!ctx || !master || this.volume <= 0) return;
+
+    const seconds = 4;
+    const rate = ctx.sampleRate;
+    const buffer = ctx.createBuffer(2, seconds * rate, rate);
+    const channels = [buffer.getChannelData(0), buffer.getChannelData(1)];
+    const length = Math.round(0.03 * rate);
+    for (let n = 0; n < 700; n++) {
+      const at = Math.random();
+      // Half a second to get going, and the last half dying away.
+      const swell = Math.min(1, at * 8, (1 - at) * 2);
+      const first = Math.floor(at * (seconds * rate - length));
+      const loud = swell * (0.1 + 0.25 * Math.random());
+      const side = Math.random();
+      const decay = (0.003 + 0.005 * Math.random()) * rate;
+      for (let i = 0; i < length; i++) {
+        const v = (Math.random() * 2 - 1) * loud * Math.exp(-i / decay);
+        channels[0][first + i] += v * (1 - side * 0.7);
+        channels[1][first + i] += v * (0.3 + side * 0.7);
+      }
+    }
+
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    // Hands, not hiss.
+    const band = ctx.createBiquadFilter();
+    band.type = "bandpass";
+    band.frequency.value = 1400;
+    band.Q.value = 0.6;
+    source.connect(band).connect(master);
+    source.start();
+    source.onended = () => {
+      source.disconnect();
+      band.disconnect();
+    };
   }
 
   /**

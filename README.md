@@ -144,9 +144,14 @@ back while a question is put to the public.
 A picture of the Wi-Fi's own QR, uploaded in the preparation, goes beside the other,
 to be scanned first. Its light/dark button shows when the pointer is on its corner.
 
-**Sounds.** Right, wrong, ten seconds left and time up each have a sound,
+**Sounds.** Right, wrong, ten seconds left, time up and claps each have a sound,
 built in until the preparation gives it a file or a YouTube link. Unticked there,
-it does not sound at all.
+it does not sound at all. The claps are fired by hand, from _Sons_ in Directe.
+Every admin page plays them, and the donut's, whoever fired them and whatever tab it
+is on: those of the session it has selected, and of the one on the big screen.
+Browsers keep a page silent until somebody clicks on it, and the top of the admin
+says so until then. An uploaded file stays on the computer it was loaded on, and the others
+play the built-in sound instead; a YouTube link sounds on all of them.
 
 **Offline mode.** _Mode offline_, at the top of the admin, runs the show in one
 browser, with no network: the admin in one tab and `/screen` in another, both of

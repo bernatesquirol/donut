@@ -1,7 +1,6 @@
 import { useEffect, useReducer, useRef, useState } from "preact/hooks";
 import { loadConfig, type AppConfig } from "../config";
 import { timeLimitOf } from "../doc/types";
-import { Sfx } from "../game/audio";
 import {
   Match,
   type MatchEvent,
@@ -12,13 +11,14 @@ import { redactionForAudience, viewOf, type Redaction } from "../game/view";
 import { HostSession } from "../live/session";
 import { createTransport } from "../live/transport";
 import { roomPath } from "../live/types";
-import { WARN_AT, type CuePlayer } from "../show/cues";
+import { WARN_AT } from "../show/cues";
 import {
   DONUT_SECONDS,
   type DonutGame,
   type DonutProgress,
   type Show,
 } from "../show/types";
+import type { Emit } from "./CueSounds";
 
 /** Whose letter is on the table: "0/C". What a public question is about. */
 export function letterOf(m: Match): string {
@@ -66,7 +66,7 @@ export class Round {
   readonly match: Match;
   readonly room: string;
   private session: HostSession;
-  private sfx: Sfx;
+  muted = false;
   private timer = 0;
   private kept = 0;
 
@@ -74,12 +74,11 @@ export class Round {
     private show: Show,
     private game: DonutGame,
     saved: SavedRound | null,
-    private cues: CuePlayer,
+    private emit: Emit,
     private on: () => RoundEvents,
     private redraw: () => void,
   ) {
     const config = donutConfig(show);
-    this.sfx = new Sfx(config.game.volume);
     this.room = roomPath(game.doc.id, game.doc.liveKey);
     this.session = new HostSession(
       createTransport(config),
@@ -133,17 +132,9 @@ export class Round {
     this.match.load(this.doc, this.options, this.match.save());
   }
 
-  /** Browsers only let a page sound after a key or a click. */
-  unlock(): void {
-    this.sfx.unlock();
-  }
-
-  get muted(): boolean {
-    return this.sfx.muted;
-  }
-
+  /** The donut's sounds, in every admin page. */
   toggleMute(): void {
-    this.sfx.toggleMute();
+    this.muted = !this.muted;
     this.redraw();
   }
 
@@ -173,7 +164,7 @@ export class Round {
   }
 
   private heard(event: MatchEvent): void {
-    const { match, cues } = this;
+    const { match, emit } = this;
     const on = this.on();
     if (event === "start") on.onStart();
     if (event === "pass") on.onPassed(letterOf(match));
@@ -186,13 +177,8 @@ export class Round {
       event === "tick" &&
       Math.ceil(match.seat.remainingMs / 1000) === WARN_AT
     )
-      return cues.play("warning");
-    if (
-      (event === "correct" || event === "wrong" || event === "timeup") &&
-      (cues.off(event) || cues.custom(event))
-    )
-      return cues.play(event);
-    this.sfx.cue(event);
+      return emit("warning");
+    emit(event);
   }
 }
 
@@ -205,13 +191,13 @@ export function useRound(
   game: DonutGame | null,
   run: string,
   saved: () => SavedRound | null,
-  cues: CuePlayer,
+  emit: Emit,
   events: RoundEvents,
 ): Round | null {
   const [round, setRound] = useState<Round | null>(null);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
-  const latest = useRef({ events, run });
-  latest.current = { events, run };
+  const latest = useRef({ events, run, emit });
+  latest.current = { events, run, emit };
 
   useEffect(() => {
     if (!game || !run) return;
@@ -219,7 +205,7 @@ export function useRound(
       show,
       game,
       saved(),
-      cues,
+      (cue, id) => latest.current.emit(cue, id),
       () => ({
         ...latest.current.events,
         // Closing the last run must not write its round into the new one.

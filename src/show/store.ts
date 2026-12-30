@@ -48,6 +48,17 @@ export async function loadShow(db: Db, id: string): Promise<Show | null> {
   return stored?.json ? upgrade(JSON.parse(stored.json) as Show) : null;
 }
 
+/** Follow a show as saved. */
+export function followShow(
+  db: Db,
+  id: string,
+  cb: (show: Show | null) => void,
+): () => void {
+  return db.on<Stored>(paths.show(id), (stored) =>
+    cb(stored?.json ? upgrade(JSON.parse(stored.json) as Show) : null),
+  );
+}
+
 /**
  * Shows saved while loose text was a list of lines, `unread`, or while a donut
  * clock was three minutes: those without the big screen's margins yet.
@@ -86,6 +97,7 @@ export async function deleteShow(db: Db, id: string): Promise<void> {
   await db.remove(paths.show(id));
   await db.remove(paths.photos(id));
   await db.remove(paths.originals(id));
+  await db.remove(paths.cues(id));
 }
 
 export function listShows(

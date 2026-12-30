@@ -43,6 +43,8 @@ export const paths = {
   controls: () => `donut-live/control`,
   control: (id: string) => `donut-live/control/${id}`,
   stage: (id: string) => `donut-live/stage/${id}`,
+  /** The last sounds fired, for every admin page to play: see cues.ts. */
+  cues: (id: string) => `donut-live/cues/${id}`,
   /** The contestants' photos, apart from the show: they are heavy. */
   photos: (id: string) => `donut-live/photos/${id}`,
   /** What they were cut from, for the admin only. */

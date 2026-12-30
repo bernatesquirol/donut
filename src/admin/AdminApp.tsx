@@ -33,6 +33,7 @@ import {
   type Player,
   type Show,
 } from "../show/types";
+import { SoundWarning, useSounds } from "./CueSounds";
 import { Live } from "./Live";
 import { Prep } from "./Prep";
 import { ScreenSetup } from "./ScreenSetup";
@@ -102,6 +103,7 @@ function Admin(props: {
 
   const draft = useShow(db, selected, shows);
   const { show } = draft;
+  const { emit, view: sounds } = useSounds(db, show, current?.showId ?? "");
 
   /** The game as saved, for its code. Directe keeps it. */
   const [control, setControl] = useState<Control | null>(null);
@@ -321,6 +323,7 @@ function Admin(props: {
           </nav>
         )}
         <span class="grow" />
+        <SoundWarning />
         <a href={link("/screen" + also)} target="_blank" rel="noreferrer">
           Pantalla gran ↗
         </a>
@@ -456,9 +459,11 @@ function Admin(props: {
             onShow={draft.change}
             isOpen={onScreen}
             framed={framed}
+            emit={emit}
           />
         </>
       )}
+      {sounds}
     </div>
   );
 }

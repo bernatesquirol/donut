@@ -46,7 +46,7 @@ import {
   SpellingControl,
   type AskSpec,
 } from "./Controllers";
-import { useCues } from "./CueSounds";
+import type { Emit } from "./CueSounds";
 import { DonutPanels, donutKeys } from "./DonutPanels";
 import { Panel, useDesk } from "./Panels";
 import {
@@ -82,10 +82,14 @@ export function Live(props: {
   isOpen: boolean;
   /** Inside the start page: only the game that is on. */
   framed: boolean;
+  /** Fire a sound in every admin page. */
+  emit: Emit;
 }) {
-  const { db, show } = props;
+  const { db, show, emit } = props;
   const [control, setControl] = useState<Control | null>(null);
   const ref = useRef<Control | null>(null);
+  /** As it is in the database, which another admin may have changed. */
+  const stored = useRef<Control | null>(null);
   const rev = useRef(0);
   const [players, setPlayers] = useState<Record<string, Player>>({});
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
@@ -113,6 +117,7 @@ export function Live(props: {
   useEffect(
     () =>
       followControl(db, show.id, (saved) => {
+        stored.current = saved;
         const mine = ref.current;
         if (!mine || mine.code === (saved?.code ?? "")) return;
         const next = saved ?? newControl(show);
@@ -163,7 +168,6 @@ export function Live(props: {
   const left = useCountdown(db, ask?.phase === "open" ? (ask.endsAt ?? 0) : 0);
   useAlarm(left, () => setPhase("closed"));
 
-  const { player: cues, view: cueVideos } = useCues(show, !!control);
   const onTable = control?.scene === "game" ? show.order[control.step] : null;
 
   /** Sound the warning and the end of a clock, and do what its end does. */
@@ -173,12 +177,27 @@ export function Live(props: {
       const was = before.current;
       before.current = seconds;
       if (seconds === null) return;
-      if (seconds === 0) {
+      const ends = seconds === 0;
+      const warns =
+        !ends && was !== null && was > WARN_AT && seconds <= WARN_AT;
+      if (!ends && !warns) return;
+      const clock = ref.current?.ask;
+      // Another admin may have closed this question, or gone on to the next:
+      // its clock must not sound in every page, nor its end undo that.
+      if (stored.current) {
+        ref.current = stored.current;
+        setControl(stored.current);
+      }
+      const now = ref.current?.ask;
+      if (now?.id !== clock?.id || now?.endsAt !== clock?.endsAt) return;
+      // The same from every admin with this clock, so it is heard once.
+      const id = `${clock?.id}_${clock?.endsAt}`;
+      if (ends) {
         // Already over when the page loaded: nothing to announce.
-        if (was) cues.play("timeup");
+        if (was) emit("timeup", `${id}_timeup`);
         onEnd();
-      } else if (was !== null && was > WARN_AT && seconds <= WARN_AT) {
-        cues.play("warning");
+      } else {
+        emit("warning", `${id}_warning`);
       }
     }, [seconds]);
   }
@@ -209,7 +228,7 @@ export function Live(props: {
       const p = donut && ref.current && progressOf(ref.current, donut);
       return (p?.type === "donut" && p.round) || null;
     },
-    cues,
+    emit,
     {
       onProgress: (patch, quiet) => {
         if (!donut) return;
@@ -340,7 +359,7 @@ export function Live(props: {
     // The rest are corrections, away from the question that is on.
     const now = progressOf(ref.current!, g);
     if (ruling && (flat || ("index" in now && now.index === index)))
-      cues.play(ruling);
+      emit(ruling);
     if (settled) settle(settled);
   }
 
@@ -512,7 +531,6 @@ export function Live(props: {
     askedIn?.items.findIndex((item) => item.id === askedAbout) ?? -1;
   const ruleDonut = (right: boolean) => () => {
     if (!round) return;
-    round.unlock();
     if (right) round.match.markCorrect();
     else round.match.markWrong();
   };
@@ -758,7 +776,9 @@ export function Live(props: {
   // With no donut, the contestants' boxes are still wanted.
   if (!donut && !framed) parts.push(donutPanels);
 
-  const sideMoved = ["scenes", "keys", "public"].some((id) => desk.places[id]);
+  const sideMoved = ["sounds", "scenes", "keys", "public"].some(
+    (id) => desk.places[id],
+  );
 
   return (
     <div
@@ -816,6 +836,21 @@ export function Live(props: {
       </main>
 
       <aside class="live-side">
+        <Panel id="sounds" desk={desk} class="screens">
+          <h2>Sons</h2>
+          <button
+            class="wide"
+            disabled={!!show.settings.cues?.applause?.off}
+            title={
+              show.settings.cues?.applause?.off
+                ? "Desactivat a la preparació"
+                : "Sona a totes les pàgines d'admin"
+            }
+            onClick={() => emit("applause")}
+          >
+            👏 APLAUDIMENTS
+          </button>
+        </Panel>
         {!framed && (
           <Panel id="scenes" desk={desk} class="screens">
             <h2>{flat ? "A la pantalla gran" : "Programa"}</h2>
@@ -869,7 +904,6 @@ export function Live(props: {
             ))}
           </ol>
         </Panel>
-        {cueVideos}
       </aside>
     </div>
   );

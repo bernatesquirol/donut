@@ -53,10 +53,7 @@ export function DonutPanels(props: {
 
   useEffect(() => {
     if (!round || !onStage) return;
-    // Before the keys below, so that the first one is already heard.
-    const unlock = () => round.unlock();
-    window.addEventListener("keydown", unlock, true);
-    const unbind = bindKeyboard({
+    return bindKeyboard({
       match: round.match,
       config,
       noArrows: true,
@@ -65,10 +62,6 @@ export function DonutPanels(props: {
       showGuide: () => {},
       confirmReset: restart,
     });
-    return () => {
-      window.removeEventListener("keydown", unlock, true);
-      unbind();
-    };
   }, [round, onStage, config]);
 
   function askRoom(): void {
@@ -93,11 +86,8 @@ export function DonutPanels(props: {
   }
   useKeys({ k: () => onStage && askRoom() });
 
-  /** A click is as good as a key to let the page sound. */
   const act = (run: (r: Round) => void) => () => {
-    if (!round) return;
-    round.unlock();
-    run(round);
+    if (round) run(round);
   };
 
   function goTo(seat: number): void {
