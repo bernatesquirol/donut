@@ -189,7 +189,7 @@ export class Round {
       return cues.play("warning");
     if (
       (event === "correct" || event === "wrong" || event === "timeup") &&
-      cues.custom(event)
+      (cues.off(event) || cues.custom(event))
     )
       return cues.play(event);
     this.sfx.cue(event);

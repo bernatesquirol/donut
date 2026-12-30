@@ -364,13 +364,11 @@ export class Scene extends Container {
 
     this.topMid.text = statusLine(view);
     // A strike showing is the one case where "running" is not reassuring.
-    this.topMid.style.fill = view.result
-      ? theme.accent
-      : view.seats[view.turn]?.strikes
-        ? theme.danger
-        : view.running
-          ? theme.textBright
-          : theme.warn;
+    this.topMid.style.fill = view.seats[view.turn]?.strikes
+      ? theme.danger
+      : view.running
+        ? theme.textBright
+        : theme.warn;
     this.fitBar();
   }
 
@@ -429,7 +427,7 @@ export class Scene extends Container {
   /**
    * Is there room to give every donut its own column?
    *
-   * Two things rule it out. A round-wide notice — "ROUND OVER" — belongs to
+   * Two things rule it out. A round-wide notice — "RES PER PREGUNTAR" — belongs to
    * no donut and so has nowhere to sit in a column; and a stage narrow
    * enough that a column would be thinner than a readable panel is not a
    * stage with two columns on it. Nor is it for the big screen, where the
@@ -759,13 +757,14 @@ export class Scene extends Container {
  * donuts above it take correspondingly less.
  */
 function panelBand(height: number, panels: number): number {
-  if (panels <= 1) return clamp(height * 0.26, 96, 190);
+  if (panels === 0) return 0;
+  if (panels === 1) return clamp(height * 0.26, 96, 190);
   if (panels === 2) return clamp(height * 0.3, 110, 220);
   return clamp(height * 0.34, 120, 260);
 }
 
 function statusLine(view: MatchView): string {
-  if (view.result) return view.result.reason.toUpperCase();
+  if (view.result) return "";
   const seat = view.seats[view.turn];
   if (!seat) return "";
 

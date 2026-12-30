@@ -39,6 +39,7 @@ export class CuePlayer {
   private sfx: Sfx;
   private players = new Map<CueId, SongPlayer>();
   private ready = new Set<CueId>();
+  private silenced = new Set<CueId>();
   private seconds = new Map<CueId, number>();
   private generation = 0;
 
@@ -53,8 +54,13 @@ export class CuePlayer {
     onVideo: (ids: CueId[]) => void,
   ): Promise<void> {
     const generation = ++this.generation;
+    this.silenced = new Set(
+      CUES.map((c) => c.id).filter((id) => show.settings.cues?.[id]?.off),
+    );
     const sounds = await Promise.all(
-      CUES.map(({ id }) => soundOf(show.id, cueSong(show, id))),
+      CUES.map(({ id }) =>
+        this.off(id) ? null : soundOf(show.id, cueSong(show, id)),
+      ),
     );
     if (generation !== this.generation) return;
     this.ready.clear();
@@ -79,12 +85,18 @@ export class CuePlayer {
     });
   }
 
+  /** Switched off in the preparation. */
+  off(id: CueId): boolean {
+    return this.silenced.has(id);
+  }
+
   /** The session has its own sound for this one, and it can play. */
   custom(id: CueId): boolean {
     return this.ready.has(id);
   }
 
   play(id: CueId): void {
+    if (this.off(id)) return;
     for (const p of this.players.values()) p.stop();
     if (this.custom(id)) {
       this.players.get(id)!.play(this.seconds.get(id) ?? CUE_SECONDS);

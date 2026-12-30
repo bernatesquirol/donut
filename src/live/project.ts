@@ -88,24 +88,24 @@ export function viewOfLive(live: LiveMatch, serverOffsetMs: number): MatchView {
     // One panel: the wire carries the letter on the table and nothing else,
     // so there is no read-ahead or opponent's question here to draw even if
     // a screen wanted to.
-    questions: [
-      {
-        ...blankQuestion(),
-        // A finished round's panel belongs to nobody — the host published it
-        // as a notice, and re-attributing it to whoever's turn it was would
-        // put a name on "ROUND OVER".
-        label: live.result ? "" : (live.seats?.[live.turn]?.player ?? ""),
-        seat: live.result ? -1 : (live.turn ?? 0),
-        role: live.result ? "notice" : "current",
-        active: true,
-        prompt: live.prompt ?? "",
-        clue: live.clue ?? "",
-        // There is no answer on the wire, and this is the only place a screen
-        // could have shown one.
-        answer: "",
-        notice: live.notice ?? "",
-      },
-    ],
+    // A finished round has none: only the donuts stay.
+    questions: live.result
+      ? []
+      : [
+          {
+            ...blankQuestion(),
+            label: live.seats?.[live.turn]?.player ?? "",
+            seat: live.turn ?? 0,
+            role: "current",
+            active: true,
+            prompt: live.prompt ?? "",
+            clue: live.clue ?? "",
+            // There is no answer on the wire, and this is the only place a screen
+            // could have shown one.
+            answer: "",
+            notice: live.notice ?? "",
+          },
+        ],
   };
 }
 

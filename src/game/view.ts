@@ -55,7 +55,7 @@ export interface SeatView {
  *             their clock, so this is usually the one read out next
  *   opponent  what the other contestant is sitting on, for when the table
  *             does change hands
- *   notice    round-wide, belonging to no seat ("FI DE LA RONDA")
+ *   notice    round-wide, belonging to no seat ("RES PER PREGUNTAR")
  */
 export type QuestionRole = "current" | "next" | "opponent" | "notice";
 
@@ -79,7 +79,7 @@ export interface QuestionView {
   clue: string;
   /** The answer, or "" when this screen should not show it. */
   answer: string;
-  /** Shown in place of a clue: round over, nothing authored, clock stopped. */
+  /** Shown in place of a clue: nothing authored, nothing left. */
   notice: string;
 }
 
@@ -95,7 +95,7 @@ export interface MatchView {
    * the question in play every time the table moves.
    *
    * A screen that is only entitled to the letter in play gets a single
-   * panel, and a round-wide notice ("FI DE LA RONDA") is also one.
+   * panel. Once the round is over there are none.
    */
   questions: QuestionView[];
 }
@@ -234,16 +234,8 @@ export function viewOf(
  * while a clock runs.
  */
 function questionsOf(state: MatchState, show: Redaction): QuestionView[] {
-  if (state.result) {
-    return [
-      {
-        ...blankQuestion(),
-        active: true,
-        prompt: "FI DE LA RONDA",
-        notice: state.result.reason,
-      },
-    ];
-  }
+  // Nothing to ask, and who won is not the donut's to say: only the donuts stay.
+  if (state.result) return [];
 
   const turn = state.seats[state.turn];
   if (!turn) {

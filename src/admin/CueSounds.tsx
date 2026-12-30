@@ -42,7 +42,17 @@ export function CuesEditor(props: {
             {CUES.map(({ id, label }, i) => (
               <tr key={id}>
                 <td>
-                  {label}{" "}
+                  <label class="check">
+                    <input
+                      type="checkbox"
+                      title="Sona durant el programa"
+                      checked={!show.settings.cues?.[id]?.off}
+                      onChange={(e) =>
+                        set(id, { off: !e.currentTarget.checked })
+                      }
+                    />
+                    {label}
+                  </label>{" "}
                   <button
                     class="sm"
                     title="El que sona si no n'hi poses cap"

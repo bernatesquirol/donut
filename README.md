@@ -145,7 +145,8 @@ A picture of the Wi-Fi's own QR, uploaded in the preparation, goes beside the ot
 to be scanned first. Its light/dark button shows when the pointer is on its corner.
 
 **Sounds.** Right, wrong, ten seconds left and time up each have a sound,
-built in until the preparation gives it a file or a YouTube link.
+built in until the preparation gives it a file or a YouTube link. Unticked there,
+it does not sound at all.
 
 **Offline mode.** _Mode offline_, at the top of the admin, runs the show in one
 browser, with no network: the admin in one tab and `/screen` in another, both of
@@ -286,7 +287,7 @@ long one shrinks instead of running out of its box. `game.roscoSize` scales
 the rings if you want more or less room for the clues.
 
 Two cases cannot be columns, and both fall back to one row across the foot
-with the donuts sharing the middle: a round-wide notice like `ROUND OVER`,
+with the donuts sharing the middle: a round-wide notice like `RES PER PREGUNTAR`,
 which belongs to no donut, and a stage narrow enough that a column would be
 thinner than a readable panel. In the narrow case the panels are given up in
 order, the read-ahead first and then the opponent's; the question in play is

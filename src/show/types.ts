@@ -73,6 +73,8 @@ export type CueId = "correct" | "wrong" | "warning" | "timeup";
 
 /** A file, if there is one, is in the admin's browser like the songs'. */
 export interface CueSound {
+  /** Not played at all, neither its own sound nor the built-in one. */
+  off?: boolean;
   /** A YouTube link. */
   link?: string;
   /** The second to play from. */
